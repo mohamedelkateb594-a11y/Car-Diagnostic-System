@@ -45,7 +45,14 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        _services?.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        // OnExit cannot be async, so the UI thread waits here. The disposal runs on a pool thread so that
+        // nothing the engine awaits has to resume on the (blocked) UI thread.
+        var services = _services;
+        if (services is not null)
+        {
+            Task.Run(() => services.DisposeAsync().AsTask()).GetAwaiter().GetResult();
+        }
+
         base.OnExit(e);
     }
 }
