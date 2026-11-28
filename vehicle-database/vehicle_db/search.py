@@ -1,14 +1,16 @@
 def _esc(s): return str(s).strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 def search_vehicles(conn, make=None, model=None, engine=None, year=None, limit=50, variant_id=None, confirmed_only=False):
-    """All filters optional; case-insensitive substring match. `year` must fall inside [year_from, year_to or open-ended]."""
+    """All filters optional; case-insensitive substring match. `year` must fall inside [year_from, year_to or open-ended].
+    Rows carry full provenance (source_name/source_url/license/retrieved_at) and engine_status; confirmed_only keeps
+    cross_checked/verified sources with a known engine."""
     sql = """SELECT v.id AS variant_id, mf.name AS make, mo.name AS model, mo.generation, v.year_from, v.year_to,
-                    v.engine_code, v.engine_desc, v.displacement_cc, v.fuel, v.market,
-                    s.key AS source_key, s.license, s.verification
+                    v.engine_code, v.engine_status, v.engine_desc, v.displacement_cc, v.fuel, v.market,
+                    s.key AS source_key, s.name AS source_name, s.url AS source_url, s.license, s.retrieved_at, s.verification
              FROM vehicle_variants v JOIN vehicle_models mo ON mo.id=v.model_id
              JOIN manufacturers mf ON mf.id=mo.manufacturer_id JOIN data_sources s ON s.id=v.source_id WHERE 1=1"""
     a = []
-    if confirmed_only: sql += " AND s.verification IN ('cross_checked','verified')"
+    if confirmed_only: sql += " AND s.verification IN ('cross_checked','verified') AND v.engine_status = 'known'"
     if variant_id is not None: sql += " AND v.id = ?"; a.append(variant_id)
     for col, val in (("mf.name", make), ("mo.name", model)):
         if val: sql += f" AND {col} LIKE ? ESCAPE '\\'"; a.append(f"%{_esc(val)}%")

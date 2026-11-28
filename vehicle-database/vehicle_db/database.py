@@ -1,7 +1,8 @@
 import json, sqlite3
 from pathlib import Path
 
-SCHEMA_VERSION = "1"
+SCHEMA_VERSION = "2"
+_SCHEMA = Path(__file__).parent / "schema.sql"
 
 def connect(path=":memory:"):
     conn = sqlite3.connect(path)
@@ -9,8 +10,43 @@ def connect(path=":memory:"):
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
+def _has_table(conn, name):
+    return conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)).fetchone() is not None
+
+def _migrate_v1_to_v2(conn):
+    """v1 -> v2: nullable engine_code + engine_status, 'official' verification level. Rebuilds two tables in one
+    transaction (rows and ids are preserved); foreign keys in other tables keep pointing at the same table names."""
+    if not _has_table(conn, "schema_meta"): return
+    row = conn.execute("SELECT value FROM schema_meta WHERE key='schema_version'").fetchone()
+    if row is None or int(row[0]) >= 2: return
+    if not (_has_table(conn, "data_sources") and _has_table(conn, "vehicle_variants")):
+        conn.execute("UPDATE schema_meta SET value='2' WHERE key='schema_version'"); conn.commit(); return
+    conn.commit()
+    conn.execute("PRAGMA foreign_keys = OFF")
+    conn.execute("PRAGMA legacy_alter_table = ON")
+    script = ("BEGIN;"
+        "DROP INDEX IF EXISTS ix_variant_year; DROP INDEX IF EXISTS ix_variant_engine;"
+        "ALTER TABLE data_sources RENAME TO data_sources__v1;"
+        "ALTER TABLE vehicle_variants RENAME TO vehicle_variants__v1;"
+        + _SCHEMA.read_text(encoding="utf-8") +
+        "INSERT INTO data_sources (id,key,name,url,license,license_url,retrieved_at,verification,notes) "
+        "SELECT id,key,name,url,license,license_url,retrieved_at,verification,notes FROM data_sources__v1;"
+        "INSERT INTO vehicle_variants (id,model_id,year_from,year_to,engine_code,engine_desc,displacement_cc,fuel,market,source_id) "
+        "SELECT id,model_id,year_from,year_to,engine_code,engine_desc,displacement_cc,fuel,market,source_id FROM vehicle_variants__v1;"
+        "DROP TABLE data_sources__v1; DROP TABLE vehicle_variants__v1;"
+        "UPDATE schema_meta SET value='2' WHERE key='schema_version';"
+        "COMMIT;")
+    try:
+        conn.executescript(script)
+    except Exception:
+        conn.rollback(); raise
+    finally:
+        conn.execute("PRAGMA legacy_alter_table = OFF")
+        conn.execute("PRAGMA foreign_keys = ON")
+
 def init_db(conn):
-    conn.executescript((Path(__file__).parent / "schema.sql").read_text(encoding="utf-8"))
+    _migrate_v1_to_v2(conn)
+    conn.executescript(_SCHEMA.read_text(encoding="utf-8"))
     conn.execute("INSERT OR IGNORE INTO schema_meta VALUES ('schema_version', ?)", (SCHEMA_VERSION,))
     conn.execute("INSERT OR IGNORE INTO schema_meta VALUES ('data_version', '0')")
     conn.commit()

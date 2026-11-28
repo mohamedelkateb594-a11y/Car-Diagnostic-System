@@ -1,10 +1,11 @@
 """Local data tool: python -m vehicle_db <command>. All output is JSON on stdout; errors go to stderr with exit code 2.
-Commands: init, validate, import, update, pack, info, search."""
+Commands: init, validate, import, update, pack, info, search, vpic-fetch, vpic-convert."""
 import argparse, json, sys
 from .database import connect, init_db, load_seed
 from .importer import validate_payload, import_payload, ImportValidationError
 from .updater import apply_update_package, build_update_package, current_data_version, UpdateError
 from .search import search_vehicles, list_dtcs
+from . import vpic
 
 def _load(path):
     with open(path, encoding="utf-8") as f: return json.load(f)
@@ -27,6 +28,12 @@ def main(argv=None):
     p = sub.add_parser("search", help="search vehicles or list DTCs"); db_arg(p)
     for a in ("make", "model", "engine"): p.add_argument("--" + a)
     p.add_argument("--year", type=int); p.add_argument("--confirmed-only", action="store_true"); p.add_argument("--dtcs", action="store_true", help="list DTCs instead of vehicles")
+    p = sub.add_parser("vpic-fetch", help="download model lists from NHTSA vPIC (needs internet) and write an import payload")
+    p.add_argument("--make", nargs="+", required=True); p.add_argument("--years", required=True, help="e.g. 2015 or 2015-2020 (vPIC supports > 1995)")
+    p.add_argument("--vehicle-type"); p.add_argument("--retrieved-at"); p.add_argument("--out", required=True)
+    p.add_argument("--save-raw", help="directory to keep the raw JSON responses"); p.add_argument("--delay", type=float, default=1.0, help="seconds between requests")
+    p = sub.add_parser("vpic-convert", help="convert saved vPIC GetModelsForMakeYear JSON files into an import payload (offline)")
+    p.add_argument("files", nargs="+"); p.add_argument("--vehicle-type"); p.add_argument("--retrieved-at"); p.add_argument("--out", required=True)
     args = ap.parse_args(argv)
     try:
         if args.cmd == "validate":
@@ -37,6 +44,28 @@ def main(argv=None):
                 with open(args.out, "w", encoding="utf-8") as f: json.dump(pkg, f, ensure_ascii=False)
                 _out({"written": args.out, "version": pkg["version"], "sha256": pkg["sha256"]})
             else: _out(pkg)
+            return 0
+        if args.cmd in ("vpic-fetch", "vpic-convert"):
+            import datetime, os, time
+            when = args.retrieved_at or datetime.date.today().isoformat()
+            if args.cmd == "vpic-convert":
+                docs = [_load(f) for f in args.files]
+            else:
+                a, _, b = args.years.partition("-"); y0, y1 = int(a), int(b or a)
+                if y0 > y1: raise ValueError("--years start is after end")
+                docs = []
+                if args.save_raw: os.makedirs(args.save_raw, exist_ok=True)
+                for mk in args.make:
+                    for y in range(y0, y1 + 1):
+                        d = vpic.fetch_models(mk, y, args.vehicle_type); docs.append(d)
+                        if args.save_raw:
+                            with open(os.path.join(args.save_raw, f"{mk}_{y}.json".replace("/", "_")), "w", encoding="utf-8") as f: json.dump(d, f)
+                        time.sleep(args.delay)
+            payload = vpic.build_payload(docs, when, args.vehicle_type)
+            with open(args.out, "w", encoding="utf-8") as f: json.dump(payload, f, ensure_ascii=False)
+            _out({"written": args.out, "responses": len(docs), "makes": len(payload["manufacturers"]),
+                  "models": sum(len(m["models"]) for m in payload["manufacturers"]), "errors": validate_payload(payload),
+                  "next": f"python -m vehicle_db validate {args.out} && python -m vehicle_db import --db <file> {args.out}"})
             return 0
         c = _db(args)
         try:
@@ -54,7 +83,7 @@ def main(argv=None):
         finally:
             c.close()
         return 0
-    except (ImportValidationError, UpdateError, OSError, json.JSONDecodeError) as ex:
+    except (ImportValidationError, UpdateError, vpic.VpicFormatError, vpic.VpicFetchError, OSError, ValueError) as ex:
         print(f"error: {ex}", file=sys.stderr); return 2
 
 if __name__ == "__main__":

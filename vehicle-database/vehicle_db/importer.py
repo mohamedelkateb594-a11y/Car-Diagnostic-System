@@ -8,7 +8,7 @@ class ImportValidationError(ValueError):
 
 DTC_RE = re.compile(r"^[PBCU][0-3][0-9A-F]{3}$")
 HEX_RE = re.compile(r"^[0-9A-Fa-f]{1,8}$")
-VERIFY = {"standard", "cross_checked", "verified", "sample_unverified"}
+VERIFY = {"standard", "cross_checked", "verified", "official", "sample_unverified"}
 
 def validate_payload(p):
     """Return list of error strings (empty = valid)."""
@@ -19,7 +19,7 @@ def validate_payload(p):
         for f in ("name", "license"):
             if not s.get(f): e.append(f"source '{k}': missing {f}")
         if s.get("verification") not in VERIFY: e.append(f"source '{k}': invalid verification")
-        if s.get("verification") in ("cross_checked", "verified"):  # documented claims must be traceable
+        if s.get("verification") in ("cross_checked", "verified", "official"):  # documented claims must be traceable
             for f in ("url", "retrieved_at", "notes"):
                 if not s.get(f): e.append(f"source '{k}': {s.get('verification')} requires {f}")
     def src(rec, where):
@@ -38,7 +38,8 @@ def validate_payload(p):
                 yf, yt = v.get("year_from"), v.get("year_to")
                 if not isinstance(yf, int) or not 1980 <= yf <= 2100: e.append(f"{wv}: bad year_from")
                 elif yt is not None and (not isinstance(yt, int) or yt < yf): e.append(f"{wv}: bad year_to")
-                if not v.get("engine_code"): e.append(f"{wv}: missing engine_code")
+                ec = v.get("engine_code")   # absent/None = engine data not available from the source (stored as NULL + engine_status)
+                if ec is not None and (not isinstance(ec, str) or not ec.strip()): e.append(f"{wv}: invalid engine_code")
                 for ecu in v.get("ecus", []): _ecu(ecu, wv, e, src)
     for i, ecu in enumerate(p.get("generic_ecus", [])): _ecu(ecu, f"generic_ecu #{i}", e, src)
     for d in p.get("dtcs", []):
@@ -79,12 +80,15 @@ def _ecu(ecu, where, e, src):
         if ecu.get(f) and not HEX_RE.match(ecu[f]): e.append(f"{w}: {f} not hex")
     src(ecu, w)
 
-def _upsert(conn, table, key, values):
+def _upsert(conn, table, key, values, insert_only=(), keep_if_none=()):
+    """Insert or update. insert_only columns are never overwritten (keeps first provenance); keep_if_none columns are not
+    overwritten by a None (a source that lacks the field must not erase what another source provided)."""
     where = " AND ".join(f"{k} IS ?" for k in key)
     row = conn.execute(f"SELECT id FROM {table} WHERE {where}", tuple(key.values())).fetchone()
     if row:
-        if values:
-            conn.execute(f"UPDATE {table} SET " + ", ".join(f"{k}=?" for k in values) + " WHERE id=?", (*values.values(), row[0]))
+        upd = {k: v for k, v in values.items() if k not in insert_only and not (v is None and k in keep_if_none)}
+        if upd:
+            conn.execute(f"UPDATE {table} SET " + ", ".join(f"{k}=?" for k in upd) + " WHERE id=?", (*upd.values(), row[0]))
         return row[0], False
     cols = {**key, **values}
     cur = conn.execute(f"INSERT INTO {table} ({','.join(cols)}) VALUES ({','.join('?'*len(cols))})", tuple(cols.values()))
@@ -107,14 +111,15 @@ def import_payload(conn, p):
                 {"tx_id": rec.get("tx_id"), "rx_id": rec.get("rx_id"), "source_id": sid[rec["source"]]})
             n("ecus", new)
         for m in p.get("manufacturers", []):
-            mid, new = _upsert(conn, "manufacturers", {"name": m["name"]}, {"country": m.get("country"), "source_id": sid[m["source"]]}); n("manufacturers", new)
+            mid, new = _upsert(conn, "manufacturers", {"name": m["name"]}, {"country": m.get("country"), "source_id": sid[m["source"]]}, insert_only=("source_id",), keep_if_none=("country",)); n("manufacturers", new)
             for mo in m.get("models", []):
                 moid, new = _upsert(conn, "vehicle_models", {"manufacturer_id": mid, "name": mo["name"], "generation": mo.get("generation", "")},
-                                    {"source_id": sid[mo["source"]]}); n("models", new)
+                                    {"source_id": sid[mo["source"]]}, insert_only=("source_id",)); n("models", new)
                 for v in mo.get("variants", []):
                     vid, new = _upsert(conn, "vehicle_variants",
-                        {"model_id": moid, "year_from": v["year_from"], "engine_code": v["engine_code"], "market": v.get("market", "")},
-                        {"year_to": v.get("year_to"), "engine_desc": v.get("engine_desc"), "displacement_cc": v.get("displacement_cc"),
+                        {"model_id": moid, "year_from": v["year_from"], "engine_code": v.get("engine_code"), "market": v.get("market", "")},
+                        {"engine_status": "known" if v.get("engine_code") else "unavailable_from_source",
+                         "year_to": v.get("year_to"), "engine_desc": v.get("engine_desc"), "displacement_cc": v.get("displacement_cc"),
                          "fuel": v.get("fuel"), "source_id": sid[v["source"]]}); n("variants", new)
                     for e_ in v.get("ecus", []): ecu(e_, vid)
         for e_ in p.get("generic_ecus", []): ecu(e_, None)

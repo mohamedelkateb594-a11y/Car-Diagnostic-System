@@ -9,8 +9,8 @@ CREATE TABLE IF NOT EXISTS data_sources (
   license TEXT NOT NULL,
   license_url TEXT,
   retrieved_at TEXT,
-  verification TEXT NOT NULL CHECK (verification IN ('standard','cross_checked','verified','sample_unverified')),
-  notes TEXT   -- verification: standard=public standard identifier; cross_checked=>=2 public secondary sources; verified=OEM documentation; sample_unverified=illustrative only
+  verification TEXT NOT NULL CHECK (verification IN ('standard','cross_checked','verified','official','sample_unverified')),
+  notes TEXT   -- verification: standard=public standard identifier; cross_checked=>=2 public secondary sources; verified=OEM documentation; official=single official government dataset, not cross-checked; sample_unverified=illustrative only
 );
 
 CREATE TABLE IF NOT EXISTS manufacturers (
@@ -34,14 +34,16 @@ CREATE TABLE IF NOT EXISTS vehicle_variants (
   model_id INTEGER NOT NULL REFERENCES vehicle_models(id),
   year_from INTEGER NOT NULL CHECK (year_from BETWEEN 1980 AND 2100),
   year_to INTEGER CHECK (year_to IS NULL OR year_to >= year_from),
-  engine_code TEXT NOT NULL COLLATE NOCASE,
+  engine_code TEXT COLLATE NOCASE,   -- NULL = not available from the source (never a placeholder string)
+  engine_status TEXT NOT NULL DEFAULT 'known' CHECK (engine_status IN ('known','unavailable_from_source')),
   engine_desc TEXT,
   displacement_cc INTEGER,
   fuel TEXT,
   market TEXT NOT NULL DEFAULT '',
   source_id INTEGER NOT NULL REFERENCES data_sources(id),
-  UNIQUE (model_id, year_from, engine_code, market)
+  CHECK ((engine_code IS NULL) = (engine_status = 'unavailable_from_source'))
 );
+CREATE UNIQUE INDEX IF NOT EXISTS ux_variant ON vehicle_variants(model_id, year_from, COALESCE(engine_code,''), market);
 
 CREATE TABLE IF NOT EXISTS ecu_definitions (
   id INTEGER PRIMARY KEY,
