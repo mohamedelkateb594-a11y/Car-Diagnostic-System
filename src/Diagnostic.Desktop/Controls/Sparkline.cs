@@ -53,14 +53,15 @@ public sealed class Sparkline : FrameworkElement
     {
         base.OnRender(drawingContext);
 
-        var values = Values?.ToArray();
-        if (values is null || values.Length < 2 || ActualWidth <= 0 || ActualHeight <= 0)
+        var snapshot = Values?.ToArray();
+        if (snapshot is null || snapshot.Length < 2 || ActualWidth <= 0 || ActualHeight <= 0)
         {
             return;
         }
 
-        var min = values.Min();
-        var max = values.Max();
+        double[] points = snapshot;
+        var min = points.Min();
+        var max = points.Max();
         var range = max - min;
         if (range < 1e-9)
         {
@@ -70,19 +71,24 @@ public sealed class Sparkline : FrameworkElement
         const double padding = 4;
         var width = ActualWidth - (2 * padding);
         var height = ActualHeight - (2 * padding);
-        var last = values.Length - 1;
-
-        Point ToPoint(int index) => new(
-            padding + (width * index / last),
-            padding + (height * (1 - ((values[index] - min) / range))));
+        var last = points.Length - 1;
 
         var geometry = new StreamGeometry();
         using (var context = geometry.Open())
         {
-            context.BeginFigure(ToPoint(0), false, false);
-            for (var i = 1; i < values.Length; i++)
+            for (var i = 0; i < points.Length; i++)
             {
-                context.LineTo(ToPoint(i), true, true);
+                var point = new Point(
+                    padding + (width * i / last),
+                    padding + (height * (1 - ((points[i] - min) / range))));
+                if (i == 0)
+                {
+                    context.BeginFigure(point, false, false);
+                }
+                else
+                {
+                    context.LineTo(point, true, true);
+                }
             }
         }
 

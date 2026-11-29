@@ -17,7 +17,9 @@ public sealed class ThemeService
 
     public void Apply(AppTheme theme)
     {
-        var merged = Application.Current.Resources.MergedDictionaries;
+        var application = Application.Current
+            ?? throw new InvalidOperationException("The theme can only be applied while the application is running.");
+        var merged = application.Resources.MergedDictionaries;
 
         if (_active is not null)
         {

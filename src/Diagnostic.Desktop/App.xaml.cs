@@ -18,29 +18,30 @@ public partial class App : Application
 
         var collection = new ServiceCollection();
         collection.AddDesktopServices();
-        _services = collection.BuildServiceProvider(new ServiceProviderOptions
+        var services = collection.BuildServiceProvider(new ServiceProviderOptions
         {
             ValidateOnBuild = true,
             ValidateScopes = true,
         });
+        _services = services;
 
         DispatcherUnhandledException += (_, args) =>
         {
-            _services.GetService<ILogger<App>>()?.LogError(args.Exception, "Unhandled UI exception.");
+            services.GetService<ILogger<App>>()?.LogError(args.Exception, "Unhandled UI exception.");
             MessageBox.Show(args.Exception.Message, "Car Diagnostic System", MessageBoxButton.OK, MessageBoxImage.Error);
             args.Handled = true;
         };
 
         // Theme and language first: the main view model and the window read them when they are created.
-        _services.GetRequiredService<ThemeService>().Apply(ThemeService.DetectSystemTheme());
-        _services.GetRequiredService<LocalizationService>().Apply(LocalizationService.DetectSystemLanguage());
+        services.GetRequiredService<ThemeService>().Apply(ThemeService.DetectSystemTheme());
+        services.GetRequiredService<LocalizationService>().Apply(LocalizationService.DetectSystemLanguage());
 
-        var window = _services.GetRequiredService<MainWindow>();
-        window.DataContext = _services.GetRequiredService<MainViewModel>();
+        var window = services.GetRequiredService<MainWindow>();
+        window.DataContext = services.GetRequiredService<MainViewModel>();
         window.Show();
 
-        _services.GetService<ILogger<App>>()?.LogInformation(
-            "Started. Engine: {Backend}", _services.GetRequiredService<IDiagnosticBackend>().DisplayName);
+        services.GetService<ILogger<App>>()?.LogInformation(
+            "Started. Engine: {Backend}", services.GetRequiredService<IDiagnosticBackend>().DisplayName);
     }
 
     protected override void OnExit(ExitEventArgs e)
