@@ -17,7 +17,7 @@ public interface IDtcDefinitionSource
 
 /// <summary>
 /// Reads the "sources" and "dtcs" arrays of a vehicle database data file (Developer B,
-/// vehicle-database/vehicle_db/seed). Only generic codes from sources marked cross_checked or verified are
+/// data/vehicle-definitions/sources). Only generic codes from sources marked cross_checked or verified are
 /// kept, which matches that database's "confirmed only" filter. No data is built into this assembly.
 /// Check the licence of each source before distributing a data file.
 /// </summary>
