@@ -1,0 +1,37 @@
+{
+ "_comment": "SAMPLE / DEMO DATA ONLY. Invented for importer tests and UI demos; not verified; never ship as production data.",
+ "sources": [
+  {
+   "key": "sample-demo",
+   "name": "Demo sample (invented)",
+   "license": "CC0-1.0 (project-authored)",
+   "verification": "sample_unverified",
+   "notes": "Invented example record to show the payload format."
+  }
+ ],
+ "manufacturers": [
+  {
+   "name": "DemoMake",
+   "source": "sample-demo",
+   "models": [
+    {
+     "name": "DemoModel",
+     "generation": "D1",
+     "source": "sample-demo",
+     "variants": [
+      {
+       "year_from": 2020,
+       "year_to": 2022,
+       "engine_code": "DEMO-1.0",
+       "engine_desc": "1.0 demo",
+       "displacement_cc": 1000,
+       "fuel": "petrol",
+       "market": "DEMO",
+       "source": "sample-demo"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
