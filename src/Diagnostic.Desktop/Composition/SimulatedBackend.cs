@@ -14,6 +14,14 @@ public sealed class SimulatedBackend : IDiagnosticBackend
 {
     private readonly MockDiagnosticService _service = new();
 
+    public SimulatedBackend()
+    {
+        // The mock adapter answers freeze-frame requests with "service not supported" by default.
+        // The engine ships a sample frame (trigger P0300) for exactly this purpose; use it so the
+        // freeze frame screen has simulated data to show. Still simulated: every result is flagged.
+        _service.Adapter.ResponseOverride = SimulatedFreezeFrame.Sample.Respond;
+    }
+
     public string DisplayName => "Simulated engine (Adapters.Mock)";
 
     public IVciAdapter Adapter => _service.ManagedAdapter;

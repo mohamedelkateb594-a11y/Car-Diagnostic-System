@@ -28,6 +28,9 @@
         <DataTemplate DataType="{x:Type pvm:LiveDataViewModel}">
             <views:LiveDataView />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type pvm:FreezeFrameViewModel}">
+            <views:FreezeFrameView />
+        </DataTemplate>
     </Window.Resources>
 
     <Grid>

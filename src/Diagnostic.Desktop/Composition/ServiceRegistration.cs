@@ -36,10 +36,11 @@ public static class ServiceRegistration
         services.AddSingleton<ScanViewModel>();
         services.AddSingleton<DtcViewModel>();
         services.AddSingleton<LiveDataViewModel>();
+        services.AddSingleton<FreezeFrameViewModel>();
 
         services.AddSingleton(sp =>
         {
-            // Keys without an entry stay placeholders (dashboard, freeze frame, reports).
+            // Keys without an entry stay placeholders (dashboard, reports).
             var screens = new Dictionary<string, Func<ViewModelBase>>
             {
                 ["connection"] = () => sp.GetRequiredService<ConnectionViewModel>(),
@@ -47,6 +48,7 @@ public static class ServiceRegistration
                 ["scan"] = () => sp.GetRequiredService<ScanViewModel>(),
                 ["dtc"] = () => sp.GetRequiredService<DtcViewModel>(),
                 ["livedata"] = () => sp.GetRequiredService<LiveDataViewModel>(),
+                ["freezeframe"] = () => sp.GetRequiredService<FreezeFrameViewModel>(),
             };
 
             return new MainViewModel(
