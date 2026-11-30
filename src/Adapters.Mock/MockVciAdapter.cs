@@ -1,6 +1,7 @@
 using System.Text;
 using Adapters.Abstractions;
 using Contracts;
+using Diagnostic.Protocols;
 
 namespace Adapters.Mock;
 
@@ -178,6 +179,7 @@ public sealed class MockVciAdapter : IVciAdapter
             {
                 var candidate = pid + offset;
                 var supported = vehicle.LiveData.ContainsKey((byte)candidate)
+                    || (candidate == Obd2MonitorStatusParser.Pid && vehicle.MonitorStatus is not null)
                     || (offset == 32 && vehicle.LiveData.Keys.Any(key => key > candidate));
                 if (supported)
                 {
@@ -186,6 +188,11 @@ public sealed class MockVciAdapter : IVciAdapter
             }
 
             return [0x41, pid, (byte)(bits >> 24), (byte)(bits >> 16), (byte)(bits >> 8), (byte)bits];
+        }
+
+        if (pid == Obd2MonitorStatusParser.Pid && vehicle.MonitorStatus is { } status)
+        {
+            return [0x41, pid, .. status];
         }
 
         if (vehicle.LiveData.TryGetValue(pid, out var data))

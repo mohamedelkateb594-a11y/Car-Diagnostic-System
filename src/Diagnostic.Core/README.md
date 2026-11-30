@@ -44,10 +44,21 @@ IDiagnosticService diagnostics = mock;
 | UDS 0x22 and 0x19/02 | Simulated | Through `UdsReader`; not part of `IDiagnosticService` |
 | CAN / ISO-TP | Simulated | `IsoTpVciAdapter` over `ICanChannel` |
 | Response pending (0x78) | Simulated | CAN / ISO-TP path only; the final response must arrive within `DiagnosticOptions.RequestTimeout` |
+| Check engine light and readiness monitors (service 01 PID 01) | Simulated | Through `MonitorStatusReader`; not part of `IDiagnosticService` |
+
+## Monitor status
+
+```csharp
+var status = await new MonitorStatusReader(mock.Connection).ReadAsync(cancellationToken); // after connecting
+```
+
+- It returns the light state, the number of confirmed emissions-related codes, the ignition type and the monitors.
+- `IsComplete` is null for a monitor that is not available. Complete does not mean that a test passed.
+- `MonitorStatusReader` is an addition outside the shared contracts.
 
 ## Not supported
 
-Real VCI hardware, ECU discovery and addressing, non-CAN protocols' multi-message responses, permanent DTCs, monitor status, extending the timeout after response pending, UDS sessions and security access, Clear DTC, active tests, coding, programming.
+Real VCI hardware, ECU discovery and addressing, non-CAN protocols' multi-message responses, permanent DTCs, extending the timeout after response pending, UDS sessions and security access, Clear DTC, active tests, coding, programming.
 
 ## Temporary decisions (pending contract approval, PR #1)
 

@@ -7,13 +7,15 @@ namespace Adapters.Mock;
 /// <param name="LiveData">Mode 01 PID to raw data bytes.</param>
 /// <param name="StoredDtcs">Two-byte encoded codes.</param>
 /// <param name="PendingDtcs">Null simulates an ECU that rejects the pending-DTC service.</param>
+/// <param name="MonitorStatus">Raw bytes of mode 01 PID 01; null means the ECU does not report it.</param>
 public sealed record SimulatedVehicle(
     string AdapterId,
     string DisplayName,
     string? Vin,
     IReadOnlyDictionary<byte, byte[]> LiveData,
     IReadOnlyList<ushort> StoredDtcs,
-    IReadOnlyList<ushort>? PendingDtcs);
+    IReadOnlyList<ushort>? PendingDtcs,
+    byte[]? MonitorStatus = null);
 
 public static class SimulatedVehicles
 {
@@ -34,7 +36,9 @@ public static class SimulatedVehicles
             [0x42] = [0x36, 0xB0],
         },
         [0x0100, 0x0300],
-        [0x0171]);
+        [0x0171],
+        // Light on, two confirmed codes, spark ignition, evaporative monitor incomplete.
+        [0x82, 0x07, 0xE5, 0x04]);
 
     public static SimulatedVehicle LimitedSupport { get; } = new(
         "mock-limited",
