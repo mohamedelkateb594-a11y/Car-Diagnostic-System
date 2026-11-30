@@ -158,11 +158,67 @@ public interface IVehicleDefinitionRepository
 }
 ```
 
-Suggested metadata:
-- `VehicleMatch`: definition ID, make/model/year/engine/market, confidence and match basis.
-- `EcuDefinition`: ID, display name, system, applicability, supported protocol/service references.
-- `ParameterDefinition`: ID, name, unit, description, decoding metadata, applicability.
-- `DataSourceInfo`: source name/URL, license identifier, attribution, collected date, version, review status.
+### 6.1 Proposed metadata types (PR `contract: vehicle definition metadata`, pending approval from A, B, C)
+These replace the "suggested metadata" list. They mirror what the SQLite schema v2 in `data/vehicle-definitions` can already deliver; nothing here requires data that does not exist. No implementation or consumer may rely on them until this PR is approved.
+
+```csharp
+public enum VerificationLevel
+{
+    SampleUnverified, Standard, CrossChecked, Official, Verified
+}
+
+public enum MatchBasis { Vin, MakeModelYearEngine, MakeModelYear, MakeModel }
+
+public sealed record DataSourceInfo(
+    string SourceId,
+    string Name,
+    string? Url,
+    string License,          // SPDX id or terms name, never empty
+    string? Attribution,
+    DateOnly? RetrievedOn,
+    string? Version,
+    VerificationLevel Verification,
+    string? Notes);
+
+public sealed record VehicleMatch(
+    string DefinitionId,
+    string Make,
+    string Model,
+    int? YearFrom,
+    int? YearTo,
+    string? Engine,          // null = unavailable from source, never ""
+    string? Market,
+    double Confidence,       // 0..1
+    MatchBasis Basis,
+    string SourceId,
+    VerificationLevel Verification);
+
+public sealed record EcuDefinition(
+    string EcuDefinitionId,
+    string DisplayName,
+    string? System,
+    string? RequestCanId,    // hex, e.g. "7E0"
+    string? ResponseCanId,
+    IReadOnlyList<string> SupportedServices,   // service ids, e.g. "0x22"
+    SupportLevel Applicability,
+    string SourceId);
+
+public sealed record ParameterDefinition(
+    string ParameterId,      // e.g. "PID:0x0C", "DID:0xF190"
+    string Name,
+    string? Unit,
+    string? Description,
+    string? DecodeFormula,   // restricted arithmetic over A..D, parsed by data, never executed as code
+    SupportLevel Applicability,
+    string SourceId);
+```
+
+Rules:
+- A missing value is `null` with an explicit status in the data, never a placeholder or zero.
+- `Confidence` and `Basis` describe how the match was found, not whether the vehicle supports a function; use `SupportLevel` for that.
+- Every returned record carries a `SourceId` resolvable through `GetSourceAsync`.
+- Sample/demo data must be returned with `Verification = SampleUnverified` so the UI can label it.
+- `DecodeFormula` is data: implementations must not compile or execute it as code.
 
 ## 7. Capability and applicability
 Before offering an operation, resolve:
