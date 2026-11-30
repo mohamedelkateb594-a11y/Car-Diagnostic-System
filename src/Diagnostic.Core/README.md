@@ -30,6 +30,19 @@ IDiagnosticService diagnostics = mock;
 - Freeze frame: `Success` with `Data = null` means no stored frame. To simulate one, set `mock.Adapter.ResponseOverride = SimulatedFreezeFrame.Sample.Respond`.
 - Clear DTC is not implemented and is not in the contract.
 
+## Trouble code descriptions (optional)
+
+The engine returns codes without descriptions. To add them, wrap any `IDiagnosticService`:
+
+```csharp
+using var file = File.OpenRead(pathToSeedData); // vehicle database data file, not part of this repository folder
+IDiagnosticService described = new DtcDescribingDiagnosticService(diagnostics, JsonDtcDefinitionSource.Load(file));
+```
+
+- Only generic codes from sources marked `cross_checked` or `verified` are described. Others keep a null description.
+- `DtcRecord.SourceId` holds the data source key. Check that source's licence before distributing the data.
+- `IDtcDefinitionSource` is replaceable, for example by a database-backed implementation.
+
 ## Coverage
 
 "Simulated" means tested with synthetic data only. Nothing is verified on real hardware.
@@ -38,7 +51,7 @@ IDiagnosticService diagnostics = mock;
 | --- | --- | --- |
 | Discovery, connect, disconnect | Simulated | One connection and one session at a time |
 | VIN (service 09 PID 02) | Simulated | |
-| Stored and pending DTCs (services 03, 07) | Simulated | No descriptions |
+| Stored and pending DTCs (services 03, 07) | Simulated | Descriptions only through `DtcDescribingDiagnosticService` |
 | Live data (service 01) | Simulated | PIDs listed in `Obd2PidCatalog`, only when the ECU reports support |
 | Freeze frame (service 02) | Simulated | Frame 0 only, same PID catalog |
 | UDS 0x22 and 0x19/02 | Simulated | Through `UdsReader`; not part of `IDiagnosticService` |
@@ -65,6 +78,6 @@ Real VCI hardware, ECU discovery and addressing, non-CAN protocols' multi-messag
 - A negative ECU response is never a success: `ErrorCode = NegativeResponse`, `Message` holds the raw bytes.
 - The generic ECU id is `obd2`.
 - An empty live-data parameter list means all supported parameters.
-- `VciConnectionManager`, `ManagedVciAdapter`, `EndSessionAsync`, `GetSupportedParametersAsync`, `UdsReader` and `ICanChannel` are additions outside the shared contracts.
+- `VciConnectionManager`, `ManagedVciAdapter`, `EndSessionAsync`, `GetSupportedParametersAsync`, `UdsReader`, `ICanChannel`, `IDtcDefinitionSource` and `DtcDescribingDiagnosticService` are additions outside the shared contracts.
 
 Definition sources and licences: [`../Diagnostic.Protocols/SOURCES.md`](../Diagnostic.Protocols/SOURCES.md).
