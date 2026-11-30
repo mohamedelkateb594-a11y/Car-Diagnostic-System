@@ -74,7 +74,7 @@ public sealed class Obd2CanEcuDiscovery
             {
                 // A busy bus must not keep the loop alive after the window closes.
                 linked.Token.ThrowIfCancellationRequested();
-                var frame = await _channel.ReceiveAsync(linked.Token).WaitAsync(linked.Token).ConfigureAwait(false);
+                var frame = await CanChannelRead.NextAsync(_channel, linked.Token).ConfigureAwait(false);
                 Collect(frame, answered, rejected);
             }
         }

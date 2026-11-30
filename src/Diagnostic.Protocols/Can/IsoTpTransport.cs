@@ -303,7 +303,7 @@ public sealed class IsoTpTransport
         while (true)
         {
             ct.ThrowIfCancellationRequested();
-            var frame = await _channel.ReceiveAsync(ct).WaitAsync(ct);
+            var frame = await CanChannelRead.NextAsync(_channel, ct);
             if (frame.Id == _options.ResponseId && frame.IsExtended == _options.IsExtendedId)
             {
                 return frame.Data;

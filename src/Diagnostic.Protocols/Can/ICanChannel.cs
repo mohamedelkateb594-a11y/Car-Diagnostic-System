@@ -11,6 +11,10 @@ public interface ICanChannel
 {
     Task SendAsync(CanFrame frame, CancellationToken ct);
 
+    /// <summary>
+    /// Waits for the next frame. It must end soon after <paramref name="ct"/> is cancelled, and a
+    /// cancelled call must not take a frame that arrives later.
+    /// </summary>
     Task<CanFrame> ReceiveAsync(CancellationToken ct);
 
     /// <summary>
