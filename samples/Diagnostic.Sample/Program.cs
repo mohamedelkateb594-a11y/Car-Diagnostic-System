@@ -45,6 +45,20 @@ foreach (var adapter in discovery.Data)
         }
     }
 
+    var monitors = await new MonitorStatusReader(service.Connection).ReadAsync(ct);
+    if (monitors.Data is null)
+    {
+        Console.WriteLine($"Monitor status: {monitors.Status} - {monitors.Message}");
+    }
+    else
+    {
+        var incomplete = monitors.Data.Monitors.Where(m => m.IsComplete == false).Select(m => m.Name);
+        Console.WriteLine(
+            $"Check engine light: {(monitors.Data.IsMilOn ? "ON" : "off")}, "
+            + $"confirmed codes: {monitors.Data.ConfirmedDtcCount}, "
+            + $"incomplete monitors: {string.Join(", ", incomplete)}");
+    }
+
     var parameters = await service.GetSupportedParametersAsync(id, DiagnosticService.Obd2EcuId, ct);
     if (parameters.Data is null)
     {

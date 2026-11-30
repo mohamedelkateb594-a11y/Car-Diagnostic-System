@@ -30,6 +30,19 @@ IDiagnosticService diagnostics = mock;
 - Freeze frame: `Success` with `Data = null` means no stored frame. To simulate one, set `mock.Adapter.ResponseOverride = SimulatedFreezeFrame.Sample.Respond`.
 - Clear DTC is not implemented and is not in the contract.
 
+## Trouble code descriptions (optional)
+
+The engine returns codes without descriptions. To add them, wrap any `IDiagnosticService`:
+
+```csharp
+using var file = File.OpenRead(pathToSeedData); // vehicle database data file, not part of this repository folder
+IDiagnosticService described = new DtcDescribingDiagnosticService(diagnostics, JsonDtcDefinitionSource.Load(file));
+```
+
+- Only generic codes from sources marked `cross_checked` or `verified` are described. Others keep a null description.
+- `DtcRecord.SourceId` holds the data source key. Check that source's licence before distributing the data.
+- `IDtcDefinitionSource` is replaceable, for example by a database-backed implementation.
+
 ## Coverage
 
 "Simulated" means tested with synthetic data only. Nothing is verified on real hardware.
@@ -39,22 +52,33 @@ IDiagnosticService diagnostics = mock;
 | Discovery, connect, disconnect | Simulated | One connection and one session at a time |
 | OBD-II ECU discovery on 11-bit CAN | Simulated | `Obd2CanEcuDiscovery`; `IDiagnosticService` does not use it yet |
 | VIN (service 09 PID 02) | Simulated | |
-| Stored and pending DTCs (services 03, 07) | Simulated | No descriptions |
+| Stored and pending DTCs (services 03, 07) | Simulated | Descriptions only through `DtcDescribingDiagnosticService` |
 | Live data (service 01) | Simulated | PIDs listed in `Obd2PidCatalog`, only when the ECU reports support |
 | Freeze frame (service 02) | Simulated | Frame 0 only, same PID catalog |
 | UDS 0x22 and 0x19/02 | Simulated | Through `UdsReader`; not part of `IDiagnosticService` |
 | CAN / ISO-TP | Simulated | `IsoTpVciAdapter` over `ICanChannel` |
 | Response pending (0x78) | Simulated | CAN / ISO-TP path only; the final response must arrive within `DiagnosticOptions.RequestTimeout` |
+| Check engine light and readiness monitors (service 01 PID 01) | Simulated | Through `MonitorStatusReader`; not part of `IDiagnosticService` |
+
+## Monitor status
+
+```csharp
+var status = await new MonitorStatusReader(mock.Connection).ReadAsync(cancellationToken); // after connecting
+```
+
+- It returns the light state, the number of confirmed emissions-related codes, the ignition type and the monitors.
+- `IsComplete` is null for a monitor that is not available. Complete does not mean that a test passed.
+- `MonitorStatusReader` is an addition outside the shared contracts.
 
 ## Not supported
 
-Real VCI hardware, ECU discovery and addressing, non-CAN protocols' multi-message responses, permanent DTCs, monitor status, extending the timeout after response pending, UDS sessions and security access, Clear DTC, active tests, coding, programming.
+Real VCI hardware, ECU discovery and addressing, non-CAN protocols' multi-message responses, permanent DTCs, extending the timeout after response pending, UDS sessions and security access, Clear DTC, active tests, coding, programming.
 
 ## Temporary decisions (pending contract approval, PR #1)
 
 - A negative ECU response is never a success: `ErrorCode = NegativeResponse`, `Message` holds the raw bytes.
 - The generic ECU id is `obd2`.
 - An empty live-data parameter list means all supported parameters.
-- `VciConnectionManager`, `ManagedVciAdapter`, `EndSessionAsync`, `GetSupportedParametersAsync`, `UdsReader` and `ICanChannel` are additions outside the shared contracts.
+- `VciConnectionManager`, `ManagedVciAdapter`, `EndSessionAsync`, `GetSupportedParametersAsync`, `UdsReader`, `ICanChannel`, `IDtcDefinitionSource` and `DtcDescribingDiagnosticService` are additions outside the shared contracts.
 
 Definition sources and licences: [`../Diagnostic.Protocols/SOURCES.md`](../Diagnostic.Protocols/SOURCES.md).
