@@ -69,6 +69,14 @@
     <sys:String x:Key="LiveEcu">الوحدة</sys:String>
     <sys:String x:Key="LiveParams">معرّفات المعاملات (مفصولة بفاصلة، فارغ = كل ما تدعمه الوحدة)</sys:String>
 
+    <sys:String x:Key="FreezeRead">قراءة لقطة التجميد</sys:String>
+    <sys:String x:Key="FreezeCode">كود العطل المُسبب (اختياري؛ فارغ = أي لقطة مخزّنة)</sys:String>
+    <sys:String x:Key="FreezeTrigger">كود العطل المُسبب</sys:String>
+    <sys:String x:Key="FreezeParam">المعامل</sys:String>
+    <sys:String x:Key="FreezeValue">القيمة</sys:String>
+    <sys:String x:Key="FreezeUnit">الوحدة</sys:String>
+    <sys:String x:Key="FreezeNone">لا توجد لقطة تجميد مخزّنة لهذا الطلب.</sys:String>
+
     <sys:String x:Key="OpStatus_Success">تمت العملية بنجاح.</sys:String>
     <sys:String x:Key="OpStatus_PartialSuccess">تمت العملية جزئيًا — قد تكون البيانات ناقصة (انظر التفاصيل).</sys:String>
     <sys:String x:Key="OpStatus_Unsupported">غير مدعوم.</sys:String>

@@ -69,6 +69,14 @@
     <sys:String x:Key="LiveEcu">ECU</sys:String>
     <sys:String x:Key="LiveParams">Parameter ids (comma-separated, empty = every parameter the ECU supports)</sys:String>
 
+    <sys:String x:Key="FreezeRead">Read freeze frame</sys:String>
+    <sys:String x:Key="FreezeCode">Trigger DTC code (optional; empty = whatever frame is stored)</sys:String>
+    <sys:String x:Key="FreezeTrigger">Trigger code</sys:String>
+    <sys:String x:Key="FreezeParam">Parameter</sys:String>
+    <sys:String x:Key="FreezeValue">Value</sys:String>
+    <sys:String x:Key="FreezeUnit">Unit</sys:String>
+    <sys:String x:Key="FreezeNone">No freeze frame is stored for this request.</sys:String>
+
     <sys:String x:Key="OpStatus_Success">Completed successfully.</sys:String>
     <sys:String x:Key="OpStatus_PartialSuccess">Completed partially — the data may be incomplete (see details).</sys:String>
     <sys:String x:Key="OpStatus_Unsupported">Not supported.</sys:String>
