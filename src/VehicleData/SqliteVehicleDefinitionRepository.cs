@@ -8,9 +8,10 @@ namespace VehicleData;
 /// Read-only access to the SQLite vehicle-definition database built by tools/data-import.
 /// The file is opened read-only, so the application can never modify definition data; updates are
 /// applied by the data-import tool (replace/patch the .db file), without rebuilding the application.
+/// Uses only official types from src/Contracts (DtcRecord, SupportLevel) plus VehicleData's own data types.
 /// IDs: variant = "v:&lt;n&gt;", ECU = "e:&lt;n&gt;". Source id = data_sources.key.
 /// </summary>
-public sealed class SqliteVehicleDefinitionRepository : IVehicleDefinitionRepository
+public sealed class SqliteVehicleDefinitionRepository
 {
     private readonly string _connectionString;
 
@@ -26,13 +27,13 @@ public sealed class SqliteVehicleDefinitionRepository : IVehicleDefinitionReposi
 
     // Decision (temporary): the database has no VIN/WMI table, so a VIN cannot be matched to a
     // definition. Returning an empty list is the honest answer; callers fall back to manual selection.
-    public Task<IReadOnlyList<VehicleMatch>> FindByVinAsync(string vin, CancellationToken ct)
+    public Task<IReadOnlyList<VehicleVariantInfo>> FindByVinAsync(string vin, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        return Task.FromResult<IReadOnlyList<VehicleMatch>>(Array.Empty<VehicleMatch>());
+        return Task.FromResult<IReadOnlyList<VehicleVariantInfo>>(Array.Empty<VehicleVariantInfo>());
     }
 
-    public async Task<IReadOnlyList<VehicleMatch>> SearchAsync(
+    public async Task<IReadOnlyList<VehicleVariantInfo>> SearchAsync(
         string? make, string? model, int? year, string? engine, CancellationToken ct)
     {
         make = Normalize(make);
@@ -64,12 +65,12 @@ public sealed class SqliteVehicleDefinitionRepository : IVehicleDefinitionReposi
         cmd.CommandText = sql.ToString();
 
         var (basis, confidence) = Classify(year, engine);
-        var results = new List<VehicleMatch>();
+        var results = new List<VehicleVariantInfo>();
         await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         while (await reader.ReadAsync(ct).ConfigureAwait(false))
         {
             var marketValue = reader.IsDBNull(6) ? null : reader.GetString(6);
-            results.Add(new VehicleMatch(
+            results.Add(new VehicleVariantInfo(
                 DefinitionId: "v:" + reader.GetInt64(0).ToString(CultureInfo.InvariantCulture),
                 Make: reader.GetString(1),
                 Model: reader.GetString(2),
@@ -85,10 +86,10 @@ public sealed class SqliteVehicleDefinitionRepository : IVehicleDefinitionReposi
         return results;
     }
 
-    public async Task<IReadOnlyList<EcuDefinition>> GetEcusAsync(string vehicleDefinitionId, CancellationToken ct)
+    public async Task<IReadOnlyList<EcuInfo>> GetEcusAsync(string vehicleDefinitionId, CancellationToken ct)
     {
         if (!TryParseId(vehicleDefinitionId, 'v', out var variantId))
-            return Array.Empty<EcuDefinition>();
+            return Array.Empty<EcuInfo>();
 
         await using var conn = new SqliteConnection(_connectionString);
         await conn.OpenAsync(ct).ConfigureAwait(false);
@@ -112,11 +113,11 @@ public sealed class SqliteVehicleDefinitionRepository : IVehicleDefinitionReposi
             }
         }
 
-        var results = new List<EcuDefinition>(rows.Count);
+        var results = new List<EcuInfo>(rows.Count);
         foreach (var r in rows)
         {
             var services = await GetServicesAsync(conn, r.Id, ct).ConfigureAwait(false);
-            results.Add(new EcuDefinition(
+            results.Add(new EcuInfo(
                 EcuDefinitionId: "e:" + r.Id.ToString(CultureInfo.InvariantCulture),
                 DisplayName: r.Name,
                 System: r.Protocol,
@@ -130,10 +131,10 @@ public sealed class SqliteVehicleDefinitionRepository : IVehicleDefinitionReposi
         return results;
     }
 
-    public async Task<IReadOnlyList<ParameterDefinition>> GetParametersAsync(string ecuDefinitionId, CancellationToken ct)
+    public async Task<IReadOnlyList<ParameterInfo>> GetParametersAsync(string ecuDefinitionId, CancellationToken ct)
     {
         if (!TryParseId(ecuDefinitionId, 'e', out var ecuId))
-            return Array.Empty<ParameterDefinition>();
+            return Array.Empty<ParameterInfo>();
 
         await using var conn = new SqliteConnection(_connectionString);
         await conn.OpenAsync(ct).ConfigureAwait(false);
@@ -146,9 +147,9 @@ public sealed class SqliteVehicleDefinitionRepository : IVehicleDefinitionReposi
             var value = await check.ExecuteScalarAsync(ct).ConfigureAwait(false);
             if (value is not null && value is not DBNull) isGeneric = Convert.ToInt64(value, CultureInfo.InvariantCulture) == 1;
         }
-        if (isGeneric is null) return Array.Empty<ParameterDefinition>();
+        if (isGeneric is null) return Array.Empty<ParameterInfo>();
 
-        var results = new List<ParameterDefinition>();
+        var results = new List<ParameterInfo>();
 
         // Standard OBD-II PIDs are attached to the generic OBD-II ECU only (Decision, temporary: the
         // schema does not link PIDs to ECUs). Applicability stays Unknown: the data does not say that
@@ -167,7 +168,7 @@ public sealed class SqliteVehicleDefinitionRepository : IVehicleDefinitionReposi
                 var id = service == 1
                     ? $"PID:0x{pid:X2}"
                     : $"PID:0x{service:X2}:0x{pid:X2}";
-                results.Add(new ParameterDefinition(
+                results.Add(new ParameterInfo(
                     id, reader.GetString(2),
                     reader.IsDBNull(3) ? null : reader.GetString(3),
                     Description: null,
@@ -186,7 +187,7 @@ public sealed class SqliteVehicleDefinitionRepository : IVehicleDefinitionReposi
             await using var reader = await dids.ExecuteReaderAsync(ct).ConfigureAwait(false);
             while (await reader.ReadAsync(ct).ConfigureAwait(false))
             {
-                results.Add(new ParameterDefinition(
+                results.Add(new ParameterInfo(
                     $"DID:0x{reader.GetInt32(0):X4}", reader.GetString(1),
                     Unit: null, Description: null, DecodeFormula: null,
                     Applicability: SupportLevel.Supported,
@@ -196,7 +197,7 @@ public sealed class SqliteVehicleDefinitionRepository : IVehicleDefinitionReposi
         return results;
     }
 
-    public async Task<DataSourceInfo?> GetSourceAsync(string sourceId, CancellationToken ct)
+    public async Task<DataSourceRecord?> GetSourceAsync(string sourceId, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(sourceId)) return null;
 
@@ -219,16 +220,51 @@ public sealed class SqliteVehicleDefinitionRepository : IVehicleDefinitionReposi
                 retrieved = parsed;
         }
 
-        return new DataSourceInfo(
+        return new DataSourceRecord(
             SourceId: reader.GetString(0),
             Name: reader.GetString(1),
             Url: reader.IsDBNull(2) ? null : reader.GetString(2),
             License: reader.GetString(3),
-            Attribution: reader.IsDBNull(4) ? null : reader.GetString(4), // licence URL
+            LicenseUrl: reader.IsDBNull(4) ? null : reader.GetString(4),
             RetrievedOn: retrieved,
-            Version: null,
             Verification: ParseVerification(reader.GetString(6)),
             Notes: reader.IsDBNull(7) ? null : reader.GetString(7));
+    }
+
+    /// <summary>
+    /// Looks up a DTC definition and returns it as the official <see cref="DtcRecord"/>. This is a
+    /// definition lookup, not a read from a vehicle: Status/EcuId are null and IsConfirmed/IsPending are
+    /// false. A manufacturer-specific entry for <paramref name="make"/> wins over the generic one.
+    /// Returns null for malformed codes and for codes with no definition (never an invented description).
+    /// </summary>
+    public async Task<DtcRecord?> FindDtcAsync(string code, string? make, CancellationToken ct)
+    {
+        var normalized = NormalizeDtcCode(code);
+        if (normalized is null) return null;
+
+        await using var conn = new SqliteConnection(_connectionString);
+        await conn.OpenAsync(ct).ConfigureAwait(false);
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText =
+            "SELECT d.code, d.description, s.key " +
+            "FROM dtc_definitions d " +
+            "JOIN data_sources s ON s.id = d.source_id " +
+            "LEFT JOIN manufacturers m ON m.id = d.manufacturer_id " +
+            "WHERE d.code = $code COLLATE NOCASE AND (d.manufacturer_id IS NULL OR m.name = $make COLLATE NOCASE) " +
+            "ORDER BY (d.manufacturer_id IS NULL) ASC LIMIT 1";
+        cmd.Parameters.AddWithValue("$code", normalized);
+        cmd.Parameters.AddWithValue("$make", (object?)Normalize(make) ?? DBNull.Value);
+        await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        if (!await reader.ReadAsync(ct).ConfigureAwait(false)) return null;
+
+        return new DtcRecord(
+            Code: reader.GetString(0).ToUpperInvariant(),
+            Description: reader.GetString(1),
+            Status: null,
+            EcuId: null,
+            SourceId: reader.GetString(2),
+            IsConfirmed: false,
+            IsPending: false);
     }
 
     private static async Task<IReadOnlyList<string>> GetServicesAsync(SqliteConnection conn, long ecuId, CancellationToken ct)
@@ -255,6 +291,16 @@ public sealed class SqliteVehicleDefinitionRepository : IVehicleDefinitionReposi
 
     private static string? Normalize(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static string? NormalizeDtcCode(string? code)
+    {
+        var c = code?.Trim().ToUpperInvariant();
+        if (c is not { Length: 5 }) return null;
+        if ("PBCU".IndexOf(c[0]) < 0) return null;
+        for (var i = 1; i < 5; i++)
+            if (!Uri.IsHexDigit(c[i])) return null;
+        return c;
+    }
 
     private static bool TryParseId(string id, char prefix, out long value)
     {

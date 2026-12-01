@@ -2,26 +2,26 @@ using Contracts;
 
 namespace VehicleData;
 
-// PROVISIONAL: these types mirror API_CONTRACTS.md section 6.1 (PR "contract: vehicle definition
-// metadata"), which is not approved yet. When it is approved they move to src/Contracts and this
-// file is deleted; only the namespace of the consumers changes.
+// These are VehicleData's OWN data-layer types for reading the definition database. They are NOT shared
+// contracts and no other project depends on them. Shared types come only from src/Contracts
+// (OperationResult, VehicleIdentity, DtcRecord, SupportLevel ...); see VehicleIdentityMapper and
+// SqliteVehicleDefinitionRepository.FindDtcAsync for the mapping to them.
 
 public enum VerificationLevel { SampleUnverified, Standard, CrossChecked, Official, Verified }
 
-public enum MatchBasis { Vin, MakeModelYearEngine, MakeModelYear, MakeModel }
+public enum MatchBasis { MakeModelYearEngine, MakeModelYear, MakeModel }
 
-public sealed record DataSourceInfo(
+public sealed record DataSourceRecord(
     string SourceId,
     string Name,
     string? Url,
     string License,
-    string? Attribution,
+    string? LicenseUrl,
     DateOnly? RetrievedOn,
-    string? Version,
     VerificationLevel Verification,
     string? Notes);
 
-public sealed record VehicleMatch(
+public sealed record VehicleVariantInfo(
     string DefinitionId,
     string Make,
     string Model,
@@ -34,7 +34,7 @@ public sealed record VehicleMatch(
     string SourceId,
     VerificationLevel Verification);
 
-public sealed record EcuDefinition(
+public sealed record EcuInfo(
     string EcuDefinitionId,
     string DisplayName,
     string? System,
@@ -44,7 +44,7 @@ public sealed record EcuDefinition(
     SupportLevel Applicability,
     string SourceId);
 
-public sealed record ParameterDefinition(
+public sealed record ParameterInfo(
     string ParameterId,
     string Name,
     string? Unit,
