@@ -13,6 +13,9 @@
         <DataTemplate DataType="{x:Type pvm:PlaceholderViewModel}">
             <views:PlaceholderView />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type pvm:DashboardViewModel}">
+            <views:DashboardView />
+        </DataTemplate>
         <DataTemplate DataType="{x:Type pvm:ConnectionViewModel}">
             <views:ConnectionView />
         </DataTemplate>
