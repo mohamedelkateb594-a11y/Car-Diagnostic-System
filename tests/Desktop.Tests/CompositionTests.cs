@@ -39,17 +39,15 @@ public class CompositionTests
         _ = provider.GetRequiredService<MainViewModel>();
         var navigation = provider.GetRequiredService<INavigationService>();
 
-        foreach (var key in new[] { "connection", "vehicle", "scan", "dtc", "livedata", "freezeframe" })
+        foreach (var key in new[] { "dashboard", "connection", "vehicle", "scan", "dtc", "livedata", "freezeframe" })
         {
             Assert.True(navigation.NavigateTo(key));
             Assert.IsNotType<PlaceholderViewModel>(navigation.Current);
         }
 
-        foreach (var key in new[] { "dashboard", "reports" })
-        {
-            Assert.True(navigation.NavigateTo(key));
-            Assert.IsType<PlaceholderViewModel>(navigation.Current);
-        }
+        // Reports stays a placeholder until a PDF library with a suitable license is chosen.
+        Assert.True(navigation.NavigateTo("reports"));
+        Assert.IsType<PlaceholderViewModel>(navigation.Current);
     }
 
     [Fact]
