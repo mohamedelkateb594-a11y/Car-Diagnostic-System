@@ -56,7 +56,8 @@ public sealed class SqliteVehicleDefinitionRepository
         if (model is not null) { sql.Append(" AND mo.name = $model COLLATE NOCASE"); cmd.Parameters.AddWithValue("$model", model); }
         if (year is not null)
         {
-            sql.Append(" AND v.year_from <= $year AND COALESCE(v.year_to, v.year_from) >= $year");
+            // year_to NULL means open-ended (still in production), same meaning as tools/data-import search.py.
+            sql.Append(" AND v.year_from <= $year AND (v.year_to IS NULL OR v.year_to >= $year)");
             cmd.Parameters.AddWithValue("$year", year.Value);
         }
         // A variant whose engine is unknown (NULL) never matches an engine filter.
@@ -93,8 +94,18 @@ public sealed class SqliteVehicleDefinitionRepository
 
         await using var conn = new SqliteConnection(_connectionString);
         await conn.OpenAsync(ct).ConfigureAwait(false);
+
+        // The generic OBD-II ECU is only returned for a vehicle that exists; an unknown id yields nothing.
+        await using (var exists = conn.CreateCommand())
+        {
+            exists.CommandText = "SELECT 1 FROM vehicle_variants WHERE id = $variant";
+            exists.Parameters.AddWithValue("$variant", variantId);
+            var found = await exists.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            if (found is null or DBNull) return Array.Empty<EcuInfo>();
+        }
+
         await using var cmd = conn.CreateCommand();
-        // Generic ECUs (variant_id IS NULL) apply to any OBD-II vehicle; variant-specific ones only to this variant.
+        // Generic ECUs (variant_id IS NULL) apply to any existing OBD-II vehicle; variant-specific ones only to this variant.
         cmd.CommandText =
             "SELECT e.id, e.name, e.protocol, e.tx_id, e.rx_id, e.variant_id, s.key " +
             "FROM ecu_definitions e JOIN data_sources s ON s.id = e.source_id " +
