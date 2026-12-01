@@ -29,6 +29,18 @@
     <sys:String x:Key="DashDtcTotal">أكواد الأعطال المكتشفة</sys:String>
     <sys:String x:Key="DashNoScan">لم يتم تشغيل فحص شامل في هذه الجلسة بعد.</sys:String>
 
+    <sys:String x:Key="RepTitle">تقرير التشخيص</sys:String>
+    <sys:String x:Key="RepHint">احفظ الجلسة الحالية — السيارة والفحص الشامل وأكواد الأعطال — كتقرير HTML. يحتوي فقط على ما أعاده المحرك.</sys:String>
+    <sys:String x:Key="RepSave">حفظ التقرير…</sys:String>
+    <sys:String x:Key="RepSaved">تم حفظ التقرير:</sys:String>
+    <sys:String x:Key="RepCancelled">أُلغي الحفظ.</sys:String>
+    <sys:String x:Key="RepFailed">تعذّر حفظ التقرير.</sys:String>
+    <sys:String x:Key="RepGenerated">تاريخ الإنشاء</sys:String>
+    <sys:String x:Key="RepSectionSession">الجلسة</sys:String>
+    <sys:String x:Key="RepSectionVehicle">السيارة</sys:String>
+    <sys:String x:Key="RepSectionScan">الفحص الشامل</sys:String>
+    <sys:String x:Key="RepSectionDtc">أكواد الأعطال</sys:String>
+
     <sys:String x:Key="ConnHint">ابحث عن أجهزة VCI المتاحة، اختر جهازًا ثم اتصل به. البحث لا يقوم بالاتصال تلقائيًا.</sys:String>
     <sys:String x:Key="ConnDiscover">بحث عن الأجهزة</sys:String>
     <sys:String x:Key="ConnConnect">اتصال</sys:String>
