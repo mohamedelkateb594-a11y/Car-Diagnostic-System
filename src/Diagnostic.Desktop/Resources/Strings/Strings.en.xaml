@@ -22,6 +22,13 @@
     <sys:String x:Key="SimulatedBadge">SIMULATION — test data, not from a real vehicle</sys:String>
     <sys:String x:Key="NotConnectedHint">Connect to a VCI device first from the VCI Connection screen.</sys:String>
 
+    <sys:String x:Key="DashAdapter">VCI device</sys:String>
+    <sys:String x:Key="DashProtocols">Supported protocols</sys:String>
+    <sys:String x:Key="DashStarted">Session started</sys:String>
+    <sys:String x:Key="DashEcusResponded">ECUs that responded</sys:String>
+    <sys:String x:Key="DashDtcTotal">Fault codes found</sys:String>
+    <sys:String x:Key="DashNoScan">No full scan has been run in this session yet.</sys:String>
+
     <sys:String x:Key="ConnHint">Discover available VCI devices, select one, then connect. Discovery never connects automatically.</sys:String>
     <sys:String x:Key="ConnDiscover">Discover devices</sys:String>
     <sys:String x:Key="ConnConnect">Connect</sys:String>

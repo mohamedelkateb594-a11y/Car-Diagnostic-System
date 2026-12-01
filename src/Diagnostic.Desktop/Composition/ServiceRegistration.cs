@@ -31,6 +31,7 @@ public static class ServiceRegistration
         services.AddSingleton<INavigationService, NavigationService>();
 
         // Singletons so a screen keeps its results while the user moves between screens.
+        services.AddSingleton<DashboardViewModel>();
         services.AddSingleton<ConnectionViewModel>();
         services.AddSingleton<VehicleViewModel>();
         services.AddSingleton<ScanViewModel>();
@@ -40,9 +41,10 @@ public static class ServiceRegistration
 
         services.AddSingleton(sp =>
         {
-            // Keys without an entry stay placeholders (dashboard, reports).
+            // Keys without an entry stay placeholders (reports: PDF library not chosen yet).
             var screens = new Dictionary<string, Func<ViewModelBase>>
             {
+                ["dashboard"] = () => sp.GetRequiredService<DashboardViewModel>(),
                 ["connection"] = () => sp.GetRequiredService<ConnectionViewModel>(),
                 ["vehicle"] = () => sp.GetRequiredService<VehicleViewModel>(),
                 ["scan"] = () => sp.GetRequiredService<ScanViewModel>(),

@@ -16,11 +16,18 @@
     <sys:String x:Key="NavFreezeFrame">لقطة التجميد</sys:String>
     <sys:String x:Key="NavReports">التقارير</sys:String>
 
-    <sys:String x:Key="PlaceholderNotImplemented">هذه الشاشة لم تُنفَّذ بعد.</sys:String>
+    <sys:String x:Key="PlaceholderNotImplemented">هذه الشاشة لم تُنفَّذ بعد.</sys:String>
     <sys:String x:Key="TaskLabel">المهمة</sys:String>
 
     <sys:String x:Key="SimulatedBadge">محاكاة — بيانات تجريبية وليست من سيارة حقيقية</sys:String>
     <sys:String x:Key="NotConnectedHint">اتصل بجهاز VCI أولًا من شاشة اتصال جهاز VCI.</sys:String>
+
+    <sys:String x:Key="DashAdapter">جهاز VCI</sys:String>
+    <sys:String x:Key="DashProtocols">البروتوكولات المدعومة</sys:String>
+    <sys:String x:Key="DashStarted">بداية الجلسة</sys:String>
+    <sys:String x:Key="DashEcusResponded">الوحدات التي استجابت</sys:String>
+    <sys:String x:Key="DashDtcTotal">أكواد الأعطال المكتشفة</sys:String>
+    <sys:String x:Key="DashNoScan">لم يتم تشغيل فحص شامل في هذه الجلسة بعد.</sys:String>
 
     <sys:String x:Key="ConnHint">ابحث عن أجهزة VCI المتاحة، اختر جهازًا ثم اتصل به. البحث لا يقوم بالاتصال تلقائيًا.</sys:String>
     <sys:String x:Key="ConnDiscover">بحث عن الأجهزة</sys:String>
