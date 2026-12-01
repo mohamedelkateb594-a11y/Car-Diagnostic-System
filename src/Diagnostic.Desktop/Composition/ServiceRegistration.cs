@@ -5,6 +5,7 @@ using Diagnostic.Desktop.Services;
 using Diagnostic.Desktop.ViewModels;
 using Diagnostic.Desktop.Views;
 using Diagnostic.Presentation;
+using Diagnostic.Presentation.Reports;
 using Diagnostic.Presentation.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -29,6 +30,7 @@ public static class ServiceRegistration
         services.AddSingleton<ThemeService>();
         services.AddSingleton(LocalizationService.Instance);
         services.AddSingleton<INavigationService, NavigationService>();
+        services.AddSingleton<IReportFileService, ReportFileService>();
 
         // Singletons so a screen keeps its results while the user moves between screens.
         services.AddSingleton<DashboardViewModel>();
@@ -38,10 +40,18 @@ public static class ServiceRegistration
         services.AddSingleton<DtcViewModel>();
         services.AddSingleton<LiveDataViewModel>();
         services.AddSingleton<FreezeFrameViewModel>();
+        services.AddSingleton(sp =>
+        {
+            var localization = sp.GetRequiredService<LocalizationService>();
+            return new ReportsViewModel(
+                sp.GetRequiredService<AppSession>(),
+                sp.GetRequiredService<IReportFileService>(),
+                key => localization[key],
+                () => localization.Current == AppLanguage.Arabic);
+        });
 
         services.AddSingleton(sp =>
         {
-            // Keys without an entry stay placeholders (reports: PDF library not chosen yet).
             var screens = new Dictionary<string, Func<ViewModelBase>>
             {
                 ["dashboard"] = () => sp.GetRequiredService<DashboardViewModel>(),
@@ -51,6 +61,7 @@ public static class ServiceRegistration
                 ["dtc"] = () => sp.GetRequiredService<DtcViewModel>(),
                 ["livedata"] = () => sp.GetRequiredService<LiveDataViewModel>(),
                 ["freezeframe"] = () => sp.GetRequiredService<FreezeFrameViewModel>(),
+                ["reports"] = () => sp.GetRequiredService<ReportsViewModel>(),
             };
 
             return new MainViewModel(

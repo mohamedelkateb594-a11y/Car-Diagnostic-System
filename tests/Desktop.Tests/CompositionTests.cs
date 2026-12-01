@@ -33,21 +33,17 @@ public class CompositionTests
     }
 
     [Fact]
-    public async Task TheScreensThatAreWired_ResolveToRealViewModels_NotPlaceholders()
+    public async Task EveryNavigationScreen_ResolvesToARealViewModel_NotAPlaceholder()
     {
         await using var provider = BuildProvider();
         _ = provider.GetRequiredService<MainViewModel>();
         var navigation = provider.GetRequiredService<INavigationService>();
 
-        foreach (var key in new[] { "dashboard", "connection", "vehicle", "scan", "dtc", "livedata", "freezeframe" })
+        foreach (var key in new[] { "dashboard", "connection", "vehicle", "scan", "dtc", "livedata", "freezeframe", "reports" })
         {
             Assert.True(navigation.NavigateTo(key));
             Assert.IsNotType<PlaceholderViewModel>(navigation.Current);
         }
-
-        // Reports stays a placeholder until a PDF library with a suitable license is chosen.
-        Assert.True(navigation.NavigateTo("reports"));
-        Assert.IsType<PlaceholderViewModel>(navigation.Current);
     }
 
     [Fact]
