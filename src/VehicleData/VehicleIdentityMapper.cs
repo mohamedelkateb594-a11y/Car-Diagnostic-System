@@ -15,9 +15,9 @@ public static class VehicleIdentityMapper
         ArgumentNullException.ThrowIfNull(variant);
         if (modelYear is not null)
         {
-            var from = variant.YearFrom ?? int.MinValue;
-            var to = variant.YearTo ?? int.MaxValue;
-            if (modelYear < from || modelYear > to)
+            var firstYear = variant.YearFrom ?? int.MinValue;
+            var lastYear = variant.YearTo ?? int.MaxValue;
+            if (modelYear < firstYear || modelYear > lastYear)
                 throw new ArgumentOutOfRangeException(nameof(modelYear), "Model year is outside the variant's production range.");
         }
         return new VehicleIdentity(vin, variant.Make, variant.Model, modelYear, variant.Engine, variant.Market);
