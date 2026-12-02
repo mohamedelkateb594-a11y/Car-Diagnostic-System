@@ -47,7 +47,8 @@ public sealed class Obd2CanEcuDiscovery
     /// <summary>
     /// Success means that every ECU that replied answered positively. It does not prove that no other
     /// ECU exists. PartialSuccess means that at least one other ECU only rejected the request; see
-    /// Message. No reply at all is a Timeout.
+    /// Message. No reply at all is a Timeout. A channel that is retired (see <see cref="CanChannelHealth"/>)
+    /// is not used: nothing is sent and the result is a TransportError with the code CanChannelRetired.
     /// </summary>
     public async Task<ParseResult<IReadOnlyList<Obd2CanEcuAddress>>> DiscoverAsync(
         TimeSpan listenWindow, CancellationToken ct)
@@ -55,6 +56,11 @@ public sealed class Obd2CanEcuDiscovery
         if (listenWindow <= TimeSpan.Zero)
         {
             return Fail(OperationStatus.Failed, "InvalidRequest", "The listen window must be positive.");
+        }
+
+        if (CanChannelHealth.IsRetired(_channel))
+        {
+            return Fail(OperationStatus.TransportError, "CanChannelRetired", CanChannelHealth.RetiredMessage);
         }
 
         var answered = new SortedSet<uint>();
