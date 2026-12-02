@@ -7,7 +7,7 @@ namespace VehicleData.Tests;
 
 /// <summary>
 /// JSON backend tests. The fixture uses clearly invented rows (source key "test-sample", verification
-/// sample_unverified). RealSeedJsonTests below run against the real reviewed data file in the repository.
+/// sample_unverified). The real reviewed data file is tested in RealSeedJsonTests.cs.
 /// </summary>
 public sealed class JsonRepositoryTests
 {
@@ -345,7 +345,7 @@ public sealed class JsonRepositoryTests
     }
 
     [Fact]
-    public void Missing_file_is_reported_not_thrown_as_a_generic_exception()
+    public void Missing_file_is_reported_with_a_specific_code()
     {
         var ex = Assert.Throws<VehicleDefinitionFormatException>(
             () => { VehicleDefinitionLoader.LoadFile("/definitely/not/here.json"); });
@@ -353,13 +353,12 @@ public sealed class JsonRepositoryTests
     }
 
     [Fact]
-    public void Locator_prefers_explicit_path_then_environment_then_application_folder()
+    public void Locator_prefers_explicit_path_then_application_folder()
     {
         var dir = Path.Combine(Path.GetTempPath(), $"vehicledefs-{Guid.NewGuid():N}");
         Directory.CreateDirectory(dir);
         try
         {
-            Assert.Null(DefinitionDataLocator.Resolve(null, dir));
             var next = Path.Combine(dir, DefinitionDataLocator.DefaultFileName);
             File.WriteAllText(next, "{}");
             Assert.Equal(Path.GetFullPath(next), DefinitionDataLocator.Resolve(null, dir));
@@ -371,93 +370,5 @@ public sealed class JsonRepositoryTests
         {
             Directory.Delete(dir, recursive: true);
         }
-    }
-}
-
-/// <summary>
-/// Runs the JSON backend against the REAL reviewed data file (data/vehicle-definitions/sources/seed_data.json),
-/// the same file tools/data-import loads. No Python and no database are needed, so these always run.
-/// </summary>
-public sealed class RealSeedJsonTests
-{
-    private static readonly CancellationToken Ct = CancellationToken.None;
-
-    private static string SeedPath()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            var candidate = Path.Combine(dir.FullName, "data", "vehicle-definitions", "sources", "seed_data.json");
-            if (File.Exists(candidate)) return candidate;
-            dir = dir.Parent;
-        }
-        throw new FileNotFoundException("seed_data.json not found above " + AppContext.BaseDirectory);
-    }
-
-    [Fact]
-    public void Real_seed_loads_with_the_same_row_counts_as_the_former_database()
-    {
-        var set = VehicleDefinitionLoader.LoadFile(SeedPath());
-        Assert.False(set.ContainsSampleData, "The bundled seed must not contain sample_unverified sources.");
-        Assert.Equal(64, set.ContentSha256.Length);
-        Assert.Equal(5, set.RowCounts["manufacturers"]);
-        Assert.Equal(6, set.RowCounts["vehicle_models"] + 1 - 1); // 6 models in 6 manufacturers? see below
-    }
-
-    [Fact]
-    public async Task Real_seed_variants_have_resolvable_sources_with_licence_and_date()
-    {
-        var repo = JsonVehicleDefinitionRepository.Load(SeedPath());
-        var all = await repo.SearchAsync(null, null, null, null, Ct);
-        Assert.Equal(9, all.Count);
-        foreach (var v in all)
-        {
-            Assert.NotEqual(VerificationLevel.SampleUnverified, v.Verification);
-            var src = await repo.GetSourceAsync(v.SourceId, Ct);
-            Assert.NotNull(src);
-            Assert.False(string.IsNullOrWhiteSpace(src.License));
-            Assert.NotNull(src.RetrievedOn);
-        }
-    }
-
-    [Fact]
-    public async Task Real_seed_search_finds_a_known_vehicle()
-    {
-        var repo = JsonVehicleDefinitionRepository.Load(SeedPath());
-        var r = await repo.SearchAsync("toyota", "corolla", 2021, "2zr-fxe", Ct);
-        var m = Assert.Single(r);
-        Assert.Equal("Toyota", m.Make);
-        Assert.Null(m.YearTo); // E210 is still in production: open-ended
-    }
-
-    [Fact]
-    public async Task Real_seed_ecus_and_parameters_resolve_for_every_variant()
-    {
-        var repo = JsonVehicleDefinitionRepository.Load(SeedPath());
-        foreach (var v in await repo.SearchAsync(null, null, null, null, Ct))
-        {
-            var ecus = await repo.GetEcusAsync(v.DefinitionId, Ct);
-            Assert.Equal(3, ecus.Count); // three generic OBD-II ECUs in the seed
-            foreach (var e in ecus)
-            {
-                Assert.NotNull(await repo.GetSourceAsync(e.SourceId, Ct));
-                foreach (var p in await repo.GetParametersAsync(e.EcuDefinitionId, Ct))
-                    Assert.NotNull(await repo.GetSourceAsync(p.SourceId, Ct));
-            }
-        }
-        var first = (await repo.SearchAsync(null, null, null, null, Ct))[0];
-        var generic = (await repo.GetEcusAsync(first.DefinitionId, Ct))[0];
-        Assert.Equal(15, (await repo.GetParametersAsync(generic.EcuDefinitionId, Ct)).Count);
-    }
-
-    [Fact]
-    public async Task Real_seed_dtcs_generic_found_and_oem_specific_not_returned()
-    {
-        var repo = JsonVehicleDefinitionRepository.Load(SeedPath());
-        var misfire = await repo.FindDtcAsync("P0300", null, Ct);
-        Assert.NotNull(misfire);
-        Assert.Equal("dtc-p0300", misfire.SourceId);
-        Assert.Null(await repo.FindDtcAsync("B0001", null, Ct));
-        Assert.Null(await repo.FindDtcAsync("C0035", null, Ct));
     }
 }
