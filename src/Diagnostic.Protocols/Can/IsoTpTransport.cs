@@ -53,6 +53,8 @@ public sealed class IsoTpTransport
     /// <summary>
     /// Sends one service payload and returns the reassembled response payload. A "response pending"
     /// reply (7F, service, 78) is followed by waiting for the final response within the same timeout.
+    /// A channel that is retired (see <see cref="CanChannelHealth"/>) is not used: nothing is sent and the
+    /// result is a TransportError with the code CanChannelRetired.
     /// </summary>
     public async Task<ParseResult<byte[]>> ExchangeAsync(byte[] request, TimeSpan timeout, CancellationToken ct)
     {
@@ -71,6 +73,12 @@ public sealed class IsoTpTransport
             await _gate.WaitAsync(linked.Token);
             try
             {
+                // Checked after the gate: a read that ran before this exchange may have retired the channel.
+                if (CanChannelHealth.IsRetired(_channel))
+                {
+                    return Fail(OperationStatus.TransportError, "CanChannelRetired", CanChannelHealth.RetiredMessage);
+                }
+
                 // A late reply to an earlier request must not be read as the answer to this one.
                 await _channel.DiscardReceivedAsync(linked.Token).WaitAsync(linked.Token);
 

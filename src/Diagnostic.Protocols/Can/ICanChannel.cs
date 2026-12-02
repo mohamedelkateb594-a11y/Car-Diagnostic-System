@@ -13,7 +13,9 @@ public interface ICanChannel
 
     /// <summary>
     /// Waits for the next frame. It must end soon after <paramref name="ct"/> is cancelled, and a
-    /// cancelled call must not take a frame that arrives later.
+    /// cancelled call must not take a frame that arrives later. A call that is still running 500 ms
+    /// after its cancellation retires the channel (see <see cref="CanChannelHealth"/>): the Core does
+    /// not read or send on it again, and its owner has to open a new channel.
     /// </summary>
     Task<CanFrame> ReceiveAsync(CancellationToken ct);
 
