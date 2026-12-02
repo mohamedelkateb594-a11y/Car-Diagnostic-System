@@ -46,37 +46,37 @@ public sealed class JsonVehicleDefinitionRepository : IVehicleDefinitionReader
 
         IEnumerable<VariantRow> query = _set.Variants;
         if (makeFilter is not null)
-            query = query.Where(v => string.Equals(v.Make, makeFilter, StringComparison.OrdinalIgnoreCase));
+            query = query.Where(x => string.Equals(x.Make, makeFilter, StringComparison.OrdinalIgnoreCase));
         if (modelFilter is not null)
-            query = query.Where(v => string.Equals(v.Model, modelFilter, StringComparison.OrdinalIgnoreCase));
+            query = query.Where(x => string.Equals(x.Model, modelFilter, StringComparison.OrdinalIgnoreCase));
         if (year is not null)
         {
             // YearTo null means open-ended (still in production), same meaning as tools/data-import search.py.
             var y = year.Value;
-            query = query.Where(v => v.YearFrom <= y && (v.YearTo is null || v.YearTo >= y));
+            query = query.Where(x => x.YearFrom <= y && (x.YearTo is null || x.YearTo >= y));
         }
         // A variant whose engine is unknown (null) never matches an engine filter.
         if (engineFilter is not null)
-            query = query.Where(v => v.Engine is not null && string.Equals(v.Engine, engineFilter, StringComparison.OrdinalIgnoreCase));
+            query = query.Where(x => x.Engine is not null && string.Equals(x.Engine, engineFilter, StringComparison.OrdinalIgnoreCase));
 
         var (basis, confidence) = Classify(year, engineFilter);
         var results = query
-            .OrderBy(v => v.Make, StringComparer.Ordinal)
-            .ThenBy(v => v.Model, StringComparer.Ordinal)
-            .ThenBy(v => v.YearFrom)
-            .ThenBy(v => v.Id)
-            .Select(v => new VehicleVariantInfo(
-                DefinitionId: "v:" + v.Id.ToString(CultureInfo.InvariantCulture),
-                Make: v.Make,
-                Model: v.Model,
-                YearFrom: v.YearFrom,
-                YearTo: v.YearTo,
-                Engine: v.Engine,
-                Market: v.Market,
+            .OrderBy(x => x.Make, StringComparer.Ordinal)
+            .ThenBy(x => x.Model, StringComparer.Ordinal)
+            .ThenBy(x => x.YearFrom)
+            .ThenBy(x => x.Id)
+            .Select(x => new VehicleVariantInfo(
+                DefinitionId: "v:" + x.Id.ToString(CultureInfo.InvariantCulture),
+                Make: x.Make,
+                Model: x.Model,
+                YearFrom: x.YearFrom,
+                YearTo: x.YearTo,
+                Engine: x.Engine,
+                Market: x.Market,
                 Confidence: confidence,
                 Basis: basis,
-                SourceId: v.SourceKey,
-                Verification: _set.Sources[v.SourceKey].Verification))
+                SourceId: x.SourceKey,
+                Verification: _set.Sources[x.SourceKey].Verification))
             .ToList();
         return Task.FromResult<IReadOnlyList<VehicleVariantInfo>>(results);
     }
@@ -86,23 +86,26 @@ public sealed class JsonVehicleDefinitionRepository : IVehicleDefinitionReader
         if (ct.IsCancellationRequested) return Task.FromCanceled<IReadOnlyList<EcuInfo>>(ct);
 
         // The generic OBD-II ECU is only returned for a vehicle that exists; an unknown id yields nothing.
-        if (!TryParseId(vehicleDefinitionId, 'v', out var variantId) || _set.Variants.All(v => v.Id != variantId))
+        if (!TryParseId(vehicleDefinitionId, 'v', out var variantId))
+            return Task.FromResult<IReadOnlyList<EcuInfo>>(Array.Empty<EcuInfo>());
+        var exists = _set.Variants.Any(x => x.Id == variantId);
+        if (!exists)
             return Task.FromResult<IReadOnlyList<EcuInfo>>(Array.Empty<EcuInfo>());
 
         // Generic ECUs (no variant) apply to any existing OBD-II vehicle; variant-specific ones only to this variant.
         var results = _set.Ecus
-            .Where(e => e.VariantId is null || e.VariantId == variantId)
-            .OrderBy(e => e.Id)
-            .Select(e => new EcuInfo(
-                EcuDefinitionId: "e:" + e.Id.ToString(CultureInfo.InvariantCulture),
-                DisplayName: e.Name,
-                System: e.Protocol,
-                RequestCanId: e.TxId,
-                ResponseCanId: e.RxId,
-                SupportedServices: e.Services.Select(s => $"0x{s.ServiceId:X2}").ToList(),
+            .Where(x => x.VariantId is null || x.VariantId == variantId)
+            .OrderBy(x => x.Id)
+            .Select(x => new EcuInfo(
+                EcuDefinitionId: "e:" + x.Id.ToString(CultureInfo.InvariantCulture),
+                DisplayName: x.Name,
+                System: x.Protocol,
+                RequestCanId: x.TxId,
+                ResponseCanId: x.RxId,
+                SupportedServices: x.Services.Select(s => $"0x{s.ServiceId:X2}").ToList(),
                 // Variant-specific rows are defined for this vehicle; generic rows are only a default.
-                Applicability: e.VariantId is null ? SupportLevel.Unknown : SupportLevel.Supported,
-                SourceId: e.SourceKey))
+                Applicability: x.VariantId is null ? SupportLevel.Unknown : SupportLevel.Supported,
+                SourceId: x.SourceKey))
             .ToList();
         return Task.FromResult<IReadOnlyList<EcuInfo>>(results);
     }
@@ -113,7 +116,7 @@ public sealed class JsonVehicleDefinitionRepository : IVehicleDefinitionReader
 
         if (!TryParseId(ecuDefinitionId, 'e', out var ecuId))
             return Task.FromResult<IReadOnlyList<ParameterInfo>>(Array.Empty<ParameterInfo>());
-        var ecu = _set.Ecus.FirstOrDefault(e => e.Id == ecuId);
+        var ecu = _set.Ecus.FirstOrDefault(x => x.Id == ecuId);
         if (ecu is null)
             return Task.FromResult<IReadOnlyList<ParameterInfo>>(Array.Empty<ParameterInfo>());
 
@@ -124,27 +127,29 @@ public sealed class JsonVehicleDefinitionRepository : IVehicleDefinitionReader
         // PID; the live PID-support bitmaps decide that.
         if (ecu.VariantId is null)
         {
-            foreach (var p in _set.Pids.OrderBy(p => p.Service).ThenBy(p => p.Pid))
+            var orderedPids = _set.Pids.OrderBy(x => x.Service).ThenBy(x => x.Pid).ToList();
+            foreach (var pid in orderedPids)
             {
-                var id = p.Service == 1
-                    ? $"PID:0x{p.Pid:X2}"
-                    : $"PID:0x{p.Service:X2}:0x{p.Pid:X2}";
+                var id = pid.Service == 1
+                    ? $"PID:0x{pid.Pid:X2}"
+                    : $"PID:0x{pid.Service:X2}:0x{pid.Pid:X2}";
                 results.Add(new ParameterInfo(
-                    id, p.Name, p.Unit,
+                    id, pid.Name, pid.Unit,
                     Description: null,
-                    DecodeFormula: p.Formula,
+                    DecodeFormula: pid.Formula,
                     Applicability: SupportLevel.Unknown,
-                    SourceId: p.SourceKey));
+                    SourceId: pid.SourceKey));
             }
         }
 
-        foreach (var d in ecu.Dids.OrderBy(d => d.Did))
+        var orderedDids = ecu.Dids.OrderBy(x => x.Did).ToList();
+        foreach (var did in orderedDids)
         {
             results.Add(new ParameterInfo(
-                $"DID:0x{d.Did:X4}", d.Name,
+                $"DID:0x{did.Did:X4}", did.Name,
                 Unit: null, Description: null, DecodeFormula: null,
                 Applicability: SupportLevel.Supported,
-                SourceId: d.SourceKey));
+                SourceId: did.SourceKey));
         }
         return Task.FromResult<IReadOnlyList<ParameterInfo>>(results);
     }
@@ -153,7 +158,8 @@ public sealed class JsonVehicleDefinitionRepository : IVehicleDefinitionReader
     {
         if (ct.IsCancellationRequested) return Task.FromCanceled<DataSourceRecord?>(ct);
         if (string.IsNullOrWhiteSpace(sourceId)) return Task.FromResult<DataSourceRecord?>(null);
-        return Task.FromResult(_set.Sources.TryGetValue(sourceId, out var source) ? source : null);
+        DataSourceRecord? found = _set.Sources.TryGetValue(sourceId, out var source) ? source : null;
+        return Task.FromResult<DataSourceRecord?>(found);
     }
 
     /// <summary>
@@ -170,7 +176,7 @@ public sealed class JsonVehicleDefinitionRepository : IVehicleDefinitionReader
 
         var normalized = NormalizeDtcCode(code);
         if (normalized is null) return Task.FromResult<DtcRecord?>(null);
-        var row = _set.Dtcs.FirstOrDefault(d => d.IsGeneric && d.Code == normalized);
+        var row = _set.Dtcs.FirstOrDefault(x => x.IsGeneric && x.Code == normalized);
         if (row is null) return Task.FromResult<DtcRecord?>(null);
 
         var record = new DtcRecord(
