@@ -1,37 +1,61 @@
 # VehicleData (Developer B)
 
-> **STATUS: ON HOLD – do not merge.** The `Microsoft.Data.Sqlite` dependency (and the temporary NuGet audit
-> suppression in `VehicleData.csproj`) are not approved. See `docs/vehicle-data/DEPENDENCY_PROPOSAL_SQLITE.md`.
-> Update-package signing is a proposal only: `docs/vehicle-data/PACKAGE_SIGNING_DESIGN.md`.
+> **STATUS: ON HOLD – do not merge** until the owner approves. Owner decision 2026-12-02: alternative **D**
+> (JSON instead of SQLite, no native libraries). Stage 1 (JSON backend added next to the SQLite one) is done;
+> stage 2 (remove SQLite and the audit suppression) waits for a green Build + test run. See "Migration status".
 
-Read-only C# access to the SQLite vehicle-definition database built by `tools/data-import`.
+Read-only C# access to vehicle definitions.
+
+## JSON backend (new, the target)
+- Data file = the **same payload format** that `tools/data-import` validates
+  (`data/vehicle-definitions/sources/seed_data.json`) with an optional `meta` block:
+  `{"meta": {"format_version": 1, "data_version": 12, "generated_at": "2026-12-02T00:00:00Z"}, ...}`.
+  Without `meta` the file counts as unversioned (`DataVersion` 0). Optional per-ECU `dids` and `supported_services`
+  lists are read by C# only (the Python importer ignores them).
+- `VehicleDefinitionLoader` (System.Text.Json, no new package) validates the whole file before exposing anything and
+  throws `VehicleDefinitionFormatException` (codes `DEFS_NOT_FOUND`, `DEFS_TOO_LARGE`, `DEFS_NOT_JSON`,
+  `DEFS_FORMAT_UNSUPPORTED`, `DEFS_INVALID`). Rules mirror the import tool: provenance and licence required,
+  `cross_checked`/`verified`/`official` need url, date and notes, DTC code shape, formula character whitelist,
+  duplicates rejected, unknown verification values rejected, 16 MB limit.
+- `JsonVehicleDefinitionRepository : IVehicleDefinitionReader` – same operations, signatures and ID formats
+  (`v:<n>`, `e:<n>`, `PID:0x..`, `DID:0x....`) as `SqliteVehicleDefinitionRepository`.
+- `JsonDefinitionInfoReader` – same `DefinitionDatabaseInfo` result (format version, data version, row counts with the
+  former table names, sample-data flag). `DefinitionDataLocator` – `VEHICLE_DEFS_JSON` or `vehicle-definitions.json`
+  next to the app. Updating data = replacing the file; no rebuild.
+- `VehicleDefinitionSet.ContentSha256` – SHA-256 of the exact file bytes: an integrity check **only, not a signature**
+  (see `docs/vehicle-data/PACKAGE_SIGNING_DESIGN.md`).
+
+### Behaviour differences from the SQLite version (intentional)
+1. `FindDtcAsync` does not return entries flagged `is_generic: false` (manufacturer-specific, unchecked wording).
+2. Invalid files are rejected as a whole at load time (SQLite failed per query).
+3. IDs are positions in the file (generic ECUs first); they are only stable within one file version.
+4. Unknown `verification` values are rejected instead of being demoted to `SampleUnverified`.
 
 ## Contracts
-Only official types from `src/Contracts` are used for anything shared: `OperationResult<T>`/`OperationStatus`
-(database info), `DtcRecord` (`FindDtcAsync`), `VehicleIdentity` (`VehicleIdentityMapper`), `SupportLevel`.
-`IVehicleDefinitionRepository` and its metadata types are **not** in `src/Contracts`, so this project does not
-implement or reference them. `Models.cs` holds VehicleData's own data-layer records (not contracts; nobody else
-depends on them). The doc proposal in branch `contract/vehicle-definition-metadata` is independent of this code.
+Only official types from `src/Contracts` are used for anything shared: `OperationResult<T>`/`OperationStatus`,
+`DtcRecord` (`FindDtcAsync`), `VehicleIdentity` (`VehicleIdentityMapper`), `SupportLevel`. No contract file changed.
+`IVehicleDefinitionReader` and `Models.cs` types are local to VehicleData.
+
+## Migration status
+| Stage | Content | State |
+|---|---|---|
+| 1 | JSON loader/repository/info reader/locator + tests (fixture and the real seed file) added; SQLite code and package untouched | pushed, **not yet built or tested** (no .NET in the authoring environment) – awaiting CI |
+| 2 | After CI is green on stage 1: delete `SqliteVehicleDefinitionRepository.cs`, `DefinitionDatabaseInfoReader` SQLite reader (keep the `DefinitionDatabaseInfo` record, move it into `JsonDefinitionInfoReader.cs`), `DefinitionDatabaseLocator.cs`, `RepositoryTests.cs`, `DatabaseInfoTests.cs` (port), `RealDatabaseTests.cs`; remove `Microsoft.Data.Sqlite` and **both** `NuGetAuditSuppress` entries (src + tests csproj); then build with `-warnaserror` | not started, needs green CI first (owner rule) |
+| 3 | Python `vehicle_db` DB commands become optional authoring tools; decide whether to add a `export-json` command | open decision |
+
+No security warning is hidden: the `NuGetAuditSuppress` for GHSA-2m69-gcr7-jv3q stays visible in both csproj files
+until stage 2 removes the package that causes it.
 
 ## Verification
-The projects are in `CarDiagnosticSystem.sln`, so the existing `ci.yml` builds and tests them (`-warnaserror`).
-Real-database integration tests are skipped unless `VEHICLE_DEFS_DB` points to a built database.
+The projects are in `CarDiagnosticSystem.sln`, so `ci.yml` builds and tests them (`-warnaserror`). The JSON tests
+(`JsonRepositoryTests`, `RealSeedJsonTests`) need neither Python nor a database. The optional dedicated workflow is
+`tools/data-import/ci/vehicle-data-ci.yml` (to be copied by the owner to `.github/workflows/`).
 
-### Enabling the dedicated CI workflow (manual step for the owner)
-The complete workflow is in `tools/data-import/ci/vehicle-data-ci.yml`. To activate it, copy it by hand to
-`.github/workflows/vehicle-data-ci.yml` (same file name) and commit with an account that may modify workflows.
-It runs the Python tests, builds the real database from the reviewed sources, then runs the C# tests against it.
-
-Locally:
-```
-cd tools/data-import && python3 -m unittest discover -s tests -v
-python3 -m vehicle_db init --db /tmp/vehicle-definitions.db
-VEHICLE_DEFS_DB=/tmp/vehicle-definitions.db dotnet test tests/VehicleData.Tests/VehicleData.Tests.csproj
-```
+Locally: `dotnet test tests/VehicleData.Tests/VehicleData.Tests.csproj`
 
 ## Notes
 - Temporary decisions are commented in code: no VIN lookup (no VIN data exists), PIDs attach only to generic
   ECUs, generic data is `SupportLevel.Unknown`, confidence values are fixed by query specificity.
-- Unit tests use invented rows labelled `sample_unverified` plus the real schema file.
-- Database updates need no app rebuild: `python3 -m vehicle_db update --db FILE update_vN.json`
-  (SHA-256 integrity + strictly increasing version). SHA-256 is **not** a substitute for a digital signature.
+- Fixture tests use invented rows labelled `sample_unverified`.
+- Update packages: not implemented. Design (Ed25519 signatures, offline keys, rotation, revocation, verify before
+  write) is in `docs/vehicle-data/PACKAGE_SIGNING_DESIGN.md`; SHA-256 stays as an additional integrity check.
