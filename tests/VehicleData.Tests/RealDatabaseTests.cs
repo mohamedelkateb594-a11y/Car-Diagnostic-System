@@ -5,9 +5,11 @@ namespace VehicleData.Tests;
 
 /// <summary>
 /// Integration with the REAL database built by tools/data-import from the reviewed datasets.
-/// CI builds it and sets VEHICLE_DEFS_DB and REQUIRE_REAL_DB=1. Locally the test is skipped (visibly) when
+/// CI builds it and sets VEHICLE_DEFS_DB (and optionally REQUIRE_REAL_DB=1). Locally the test is skipped (visibly) when
 /// no database is given; it fails if REQUIRE_REAL_DB=1 and the file is missing.
+/// In the serial collection because it reads VEHICLE_DEFS_DB, which other tests temporarily change.
 /// </summary>
+[Collection(TestCollections.VehicleDefsEnvironment)]
 public sealed class RealDatabaseTests
 {
     private static readonly CancellationToken Ct = CancellationToken.None;

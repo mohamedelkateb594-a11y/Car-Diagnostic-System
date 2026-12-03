@@ -4,6 +4,8 @@ using VehicleData;
 
 namespace VehicleData.Tests;
 
+// In the serial collection because the locator test below changes VEHICLE_DEFS_DB (process-wide).
+[Collection(TestCollections.VehicleDefsEnvironment)]
 public sealed class DatabaseInfoTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "vehicledefs-info-" + Guid.NewGuid().ToString("N"));
@@ -115,14 +117,39 @@ public sealed class DatabaseInfoTests : IDisposable
     [Fact]
     public void Locator_prefers_explicit_path_then_falls_back_to_base_directory_and_returns_null_when_absent()
     {
-        var explicitDb = CreateDb("explicit.db", "");
-        Assert.Equal(Path.GetFullPath(explicitDb), DefinitionDatabaseLocator.Resolve(explicitDb, _dir));
+        // CI sets VEHICLE_DEFS_DB for the real-database tests. The locator's own behaviour is unchanged; this test
+        // only isolates itself: the original value is saved, the variable is removed for the duration of the test and
+        // the original value is restored in finally (EnvironmentVariableScope.Dispose).
+        var original = Environment.GetEnvironmentVariable(DefinitionDatabaseLocator.EnvironmentVariable);
+        var scope = new EnvironmentVariableScope(DefinitionDatabaseLocator.EnvironmentVariable, null);
+        try
+        {
+            Assert.Null(Environment.GetEnvironmentVariable(DefinitionDatabaseLocator.EnvironmentVariable));
 
-        var baseDb = CreateDb(DefinitionDatabaseLocator.DefaultFileName, "");
-        Assert.Equal(Path.GetFullPath(baseDb), DefinitionDatabaseLocator.Resolve(Path.Combine(_dir, "missing.db"), _dir));
+            var explicitDb = CreateDb("explicit.db", "");
+            Assert.Equal(Path.GetFullPath(explicitDb), DefinitionDatabaseLocator.Resolve(explicitDb, _dir));
 
-        File.Delete(baseDb);
-        SqliteConnection.ClearAllPools();
-        Assert.Null(DefinitionDatabaseLocator.Resolve(null, Path.Combine(_dir, "empty")));
+            var baseDb = CreateDb(DefinitionDatabaseLocator.DefaultFileName, "");
+            Assert.Equal(Path.GetFullPath(baseDb), DefinitionDatabaseLocator.Resolve(Path.Combine(_dir, "missing.db"), _dir));
+
+            File.Delete(baseDb);
+            SqliteConnection.ClearAllPools();
+            Assert.Null(DefinitionDatabaseLocator.Resolve(null, Path.Combine(_dir, "empty")));
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+        Assert.Equal(original, Environment.GetEnvironmentVariable(DefinitionDatabaseLocator.EnvironmentVariable));
+    }
+
+    [Fact]
+    public void Locator_uses_the_environment_variable_when_no_explicit_path_is_given()
+    {
+        var envDb = CreateDb("from-env.db", "");
+        using (new EnvironmentVariableScope(DefinitionDatabaseLocator.EnvironmentVariable, envDb))
+        {
+            Assert.Equal(Path.GetFullPath(envDb), DefinitionDatabaseLocator.Resolve(null, Path.Combine(_dir, "empty")));
+        }
     }
 }
