@@ -102,8 +102,19 @@ public interface IDiagnosticService
 
     Task<OperationResult<FreezeFrameRecord?>> ReadFreezeFrameAsync(
         Guid sessionId, string ecuId, string? dtcCode, CancellationToken ct);
+
+    // Default implementation: Unsupported, ErrorCode "NotImplemented".
+    Task<OperationResult<EcuInfo>> ReadEcuInfoAsync(
+        Guid sessionId, string ecuId, CancellationToken ct);
 }
 ```
+
+Rules for `ReadEcuInfoAsync`:
+- Every `EcuInfoField` has at least one entry in `Data.Entries`. A field with several values has one entry per value.
+- `Value` is not null only when the entry status is `Success`. No default or placeholder value is ever filled in.
+- Entry status `PartialSuccess`: the ECU sent data that is not readable text; only `RawValue` is set.
+- Overall status: `Success` when every entry succeeded; `PartialSuccess` when at least one entry holds data but not all succeeded. When no entry holds data it is the first status other than `Unsupported`, or `Unsupported` when every entry is unsupported.
+- `Data` is null when no read was possible: unknown session or ECU, `Cancelled`, `NotConnected`, or an implementation without this method. With any other failure `Data` is present and each entry says why it has no value.
 
 ## 5. Diagnostic DTOs
 ```csharp
@@ -140,6 +151,23 @@ public sealed record FreezeFrameRecord(
     string? DtcCode,
     IReadOnlyList<LiveDataPoint> Values,
     DateTimeOffset? CapturedAtUtc);
+
+public enum EcuInfoField
+{
+    PartNumber, SoftwareVersion, HardwareNumber, Supplier, CalibrationId, EcuName
+}
+
+public sealed record EcuInfoEntry(
+    EcuInfoField Field,
+    OperationStatus Status,
+    string? Value,
+    string? RawValue,
+    string Identifier,
+    string? Message);
+
+public sealed record EcuInfo(
+    string EcuId,
+    IReadOnlyList<EcuInfoEntry> Entries);
 ```
 
 ## 6. Vehicle definition repository

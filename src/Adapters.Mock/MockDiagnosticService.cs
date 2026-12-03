@@ -58,5 +58,8 @@ public sealed class MockDiagnosticService : IDiagnosticService, IAsyncDisposable
         Guid sessionId, string ecuId, string? dtcCode, CancellationToken ct) =>
         _service.ReadFreezeFrameAsync(sessionId, ecuId, dtcCode, ct);
 
+    public Task<OperationResult<EcuInfo>> ReadEcuInfoAsync(Guid sessionId, string ecuId, CancellationToken ct) =>
+        _service.ReadEcuInfoAsync(sessionId, ecuId, ct);
+
     public ValueTask DisposeAsync() => Connection.DisposeAsync();
 }
