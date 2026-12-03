@@ -1,6 +1,8 @@
+using Contracts;
 using Diagnostic.Desktop.Composition;
 using Diagnostic.Desktop.Navigation;
 using Diagnostic.Desktop.ViewModels;
+using Diagnostic.Presentation;
 using Diagnostic.Presentation.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -59,5 +61,24 @@ public class CompositionTests
         navigation.NavigateTo("scan");
 
         Assert.Same(first, navigation.Current);
+    }
+
+    [Fact]
+    public async Task EcuInformation_IsReadFromTheEngine_NotFromAPlaceholderSource()
+    {
+        await using var provider = BuildProvider();
+        var source = provider.GetRequiredService<IEcuInfoSource>();
+        var diagnostics = provider.GetRequiredService<IDiagnosticService>();
+        var session = await diagnostics.StartSessionAsync("mock-sedan", null, CancellationToken.None);
+        Assert.NotNull(session.Data);
+
+        var result = await source.ReadAsync(session.Data.SessionId, "obd2", CancellationToken.None);
+
+        Assert.IsType<DiagnosticEcuInfoSource>(source);
+        Assert.Equal(OperationStatus.Success, result.Status);
+        Assert.True(result.IsSimulated);
+        Assert.NotNull(result.Data);
+        Assert.Equal(6, result.Data.Count);
+        Assert.Contains(result.Data, row => row.Field == "PartNumber" && row.Value == "SIMULATED-PN-0001");
     }
 }
