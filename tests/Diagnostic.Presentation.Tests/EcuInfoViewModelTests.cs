@@ -4,8 +4,9 @@ using Diagnostic.Presentation.ViewModels;
 namespace Diagnostic.Presentation.Tests;
 
 /// <summary>
-/// ECU information screen against a fake source: no dependency on the unapproved contract.
+/// ECU information screen against a fake source, to test the screen logic alone.
 /// The ECU list comes from a real scan over the simulated engine (Harness).
+/// The binding to the engine (DiagnosticEcuInfoSource) is tested in EcuInfoWiringTests.
 /// </summary>
 public class EcuInfoViewModelTests
 {
@@ -62,7 +63,7 @@ public class EcuInfoViewModelTests
         Assert.Equal("OpStatus_PartialSuccess", vm.StatusKey);
         var supplier = Assert.Single(vm.Rows, row => row.Field == "Supplier");
         Assert.Null(supplier.Value);
-        Assert.Equal("\u2014", supplier.DisplayValue);
+        Assert.Equal("—", supplier.DisplayValue);
         Assert.Equal("EcuInfoRow_Unsupported", supplier.StateKey);
     }
 
@@ -134,20 +135,6 @@ public class EcuInfoViewModelTests
 
         Assert.Empty(vm.Rows);
         Assert.Equal("OpStatus_Failed", vm.StatusKey);
-    }
-
-    [Fact]
-    public async Task TheDefaultSource_SaysItIsNotConnected_AndInventsNothing()
-    {
-        var h = new Harness();
-        await h.ConnectAndScanAsync();
-        var vm = new EcuInfoViewModel(new UnavailableEcuInfoSource(), h.Session);
-
-        await vm.ReadCommand.ExecuteAsync();
-
-        Assert.Empty(vm.Rows);
-        Assert.Equal("OpStatus_Unsupported", vm.StatusKey);
-        Assert.False(string.IsNullOrEmpty(vm.StatusDetail));
     }
 
     [Fact]

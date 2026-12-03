@@ -7,7 +7,7 @@ WPF shell for the diagnostic engine. MVVM, dependency injection and logging (`Mi
 | Part | State |
 | --- | --- |
 | Screens: dashboard, VCI connection, vehicle/VIN, full scan, DTC, live data (with chart), freeze frame, HTML report | Real UI code, runs against the engine below |
-| ECU Information screen | Real UI code, **not yet bound to the engine**: it reads through `IEcuInfoSource`, whose default (`UnavailableEcuInfoSource`) returns "Unsupported" and no values. The binding to `ReadEcuInfoAsync` is added only after that contract (PR #15) is approved and merged |
+| ECU Information screen | Real UI code, bound to the engine: it reads through `IEcuInfoSource`, implemented by `DiagnosticEcuInfoSource` over the shared contract `IDiagnosticService.ReadEcuInfoAsync` (PR #15). Against the simulated engine every value starts with `SIMULATED` and the screen shows the SIMULATION badge. A field the ECU does not offer shows a dash and its reason; nothing is filled in |
 | Engine behind the other screens | **SIMULATED.** `Diagnostic.Core` (Developer A) running over `Adapters.Mock`. No VCI hardware, no real vehicle |
 | English / Arabic with RTL, light / dark | Real |
 | Clear DTC, active tests, coding | Not implemented (not in the contracts) |
@@ -46,7 +46,7 @@ dotnet test tests/Desktop.Tests -c Release
 2. Vehicle: Read vehicle identity (the limited vehicle has no VIN, so the engine reports it as unsupported).
 3. Full Scan, then DTC (the limited vehicle answers PartialSuccess: the UI shows it as partial, never as "no codes").
 4. Live Data: Start. An empty parameter list asks the engine for every parameter the ECU supports.
-5. Freeze Frame: pick an ECU from the last scan and read. ECU Information shows "Not supported" until it is bound to the engine; each row, once bound, is shown by its own status and a missing value is a dash, never a default.
+5. Freeze Frame: pick an ECU from the last scan and read. ECU Information: pick an ECU and read. Each row is shown by its own status; a field the ECU does not offer is a dash with its reason, never a default (the limited vehicle shows one value and five unsupported fields).
 
 ## Known limits
 
