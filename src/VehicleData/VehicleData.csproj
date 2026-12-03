@@ -7,21 +7,14 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Needed to read the SQLite vehicle-definition database. MIT licence, maintained by Microsoft. -->
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.0" />
-  </ItemGroup>
-
-  <ItemGroup>
     <!--
-      TEMPORARY, needs project-owner approval. SQLitePCLRaw.lib.e_sqlite3 2.1.11 (pulled in by Microsoft.Data.Sqlite)
-      bundles SQLite 3.49.1, affected by CVE-2025-6965 / GHSA-2m69-gcr7-jv3q (memory corruption when a crafted SQL
-      query has more aggregate terms than columns). No patched 2.x release existed when this was written.
-      Why this is acceptable for now: the database is opened read-only, every SQL statement in this project is fixed
-      text with bound parameters (no SQL from users, files or the network), and the .db file is built by our own
-      import tool. REMOVE this suppression as soon as a patched SQLitePCLRaw release is available, or replace the
-      native library (e.g. SourceGear.sqlite3 3.50.4.5) after testing it.
+      Needed to read the SQLite vehicle-definition database. MIT licence, maintained by Microsoft.
+      10.0.12 (owner decision B, 2026-12-03) replaces 10.0.0: per public reports, 10.0.11 and later pull
+      SQLitePCLRaw 2.1.12+ (SQLite 3.53.x), which fixes CVE-2025-6965 / GHSA-2m69-gcr7-jv3q. The former
+      NuGetAuditSuppress was removed; the NuGet audit (-warnaserror) in CI is the verification. If it still reports
+      the advisory, do NOT re-add the suppression: report and decide again.
     -->
-    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-2m69-gcr7-jv3q" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />
   </ItemGroup>
 
   <ItemGroup>
