@@ -1,6 +1,7 @@
 using Diagnostic.Desktop.Composition;
 using Diagnostic.Desktop.Navigation;
 using Diagnostic.Desktop.ViewModels;
+using Diagnostic.Presentation;
 using Diagnostic.Presentation.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -39,11 +40,20 @@ public class CompositionTests
         _ = provider.GetRequiredService<MainViewModel>();
         var navigation = provider.GetRequiredService<INavigationService>();
 
-        foreach (var key in new[] { "dashboard", "connection", "vehicle", "scan", "dtc", "livedata", "freezeframe", "reports" })
+        foreach (var key in new[] { "dashboard", "connection", "vehicle", "scan", "dtc", "livedata", "freezeframe", "ecuinfo", "reports" })
         {
             Assert.True(navigation.NavigateTo(key));
             Assert.IsNotType<PlaceholderViewModel>(navigation.Current);
         }
+    }
+
+    [Fact]
+    public async Task EcuInformation_IsBoundToTheEngineThroughTheContractAdapter()
+    {
+        await using var provider = BuildProvider();
+
+        Assert.IsType<DiagnosticServiceEcuInfoSource>(provider.GetRequiredService<IEcuInfoSource>());
+        Assert.NotNull(provider.GetRequiredService<EcuInfoViewModel>());
     }
 
     [Fact]
