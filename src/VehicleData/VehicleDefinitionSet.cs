@@ -62,7 +62,7 @@ public sealed class VehicleDefinitionSet
 }
 
 /// <summary>Thrown when a definition file cannot be used. Nothing is partially loaded.</summary>
-public sealed class VehicleDefinitionFormatException : InvalidDataException
+public sealed class VehicleDefinitionFormatException : IOException
 {
     public VehicleDefinitionFormatException(
         string code, string message, IReadOnlyList<string>? errors = null, Exception? inner = null)
