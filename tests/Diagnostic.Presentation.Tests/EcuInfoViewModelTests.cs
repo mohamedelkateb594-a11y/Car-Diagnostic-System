@@ -1,114 +1,160 @@
-using System.Text;
 using Contracts;
 using Diagnostic.Presentation.ViewModels;
 
 namespace Diagnostic.Presentation.Tests;
 
-/// <summary>ECU information screen over the SIMULATED engine (Diagnostic.Core + mock adapter).</summary>
+/// <summary>
+/// ECU information screen against a fake source: no dependency on the unapproved contract.
+/// The ECU list comes from a real scan over the simulated engine (Harness).
+/// </summary>
 public class EcuInfoViewModelTests
 {
-    [Fact]
-    public async Task SimulatedSedan_ShowsAllSixFields_AndTheSimulationFlag()
+    private static OperationResult<IReadOnlyList<EcuInfoRow>> Result(
+        OperationStatus status,
+        IReadOnlyList<EcuInfoRow>? rows,
+        bool simulated = true,
+        string? message = null)
+        => new(status, rows, message, null, DateTimeOffset.UtcNow, simulated);
+
+    private static EcuInfoRow Row(string field, OperationStatus status, string? value = null, string? raw = null)
+        => new(field, status, value, raw, "test.id", null);
+
+    private static async Task<(Harness Harness, FakeSource Source, EcuInfoViewModel Vm)> CreateAsync()
     {
         var h = new Harness();
         await h.ConnectAndScanAsync();
-        var vm = new EcuInfoViewModel(h.Diagnostics, h.Session);
-
-        await vm.ReadCommand.ExecuteAsync();
-
-        Assert.Equal(6, vm.Rows.Count);
-        Assert.True(vm.IsSimulated);
-        Assert.Equal("OpStatus_Success", vm.StatusKey);
-        Assert.All(vm.Rows, row =>
-        {
-            Assert.Equal(OperationStatus.Success, row.Status);
-            Assert.StartsWith("SIMULATED", row.Value);
-            Assert.Equal("EcuInfoRow_Ok", row.StateKey);
-        });
+        var source = new FakeSource();
+        return (h, source, new EcuInfoViewModel(source, h.Session));
     }
 
     [Fact]
-    public async Task LimitedVehicle_ShowsUnsupportedFieldsWithoutAValue_AndAPartialOverallStatus()
+    public async Task ShowsEveryRowTheSourceReturned_WithTheSimulationFlag()
     {
-        var h = new Harness();
-        await h.ConnectAndScanAsync(1);
-        var vm = new EcuInfoViewModel(h.Diagnostics, h.Session);
+        var (_, source, vm) = await CreateAsync();
+        source.Next = Result(OperationStatus.Success, new[]
+        {
+            Row("PartNumber", OperationStatus.Success, "TEST-PN"),
+            Row("EcuName", OperationStatus.Success, "TEST-ECU"),
+        });
 
         await vm.ReadCommand.ExecuteAsync();
 
-        Assert.Equal(6, vm.Rows.Count);
-        Assert.Equal("OpStatus_PartialSuccess", vm.StatusKey);
-        var calibration = Assert.Single(vm.Rows, row => row.Field == EcuInfoField.CalibrationId);
-        Assert.Equal("SIMULATED-CAL-02", calibration.Value);
-        var missing = vm.Rows.Where(row => row.Field != EcuInfoField.CalibrationId).ToList();
-        Assert.Equal(5, missing.Count);
-        Assert.All(missing, row =>
+        Assert.Equal(2, vm.Rows.Count);
+        Assert.True(vm.IsSimulated);
+        Assert.Equal("OpStatus_Success", vm.StatusKey);
+        Assert.Equal("TEST-PN", vm.Rows[0].DisplayValue);
+        Assert.Equal("EcuInfoField_PartNumber", vm.Rows[0].FieldKey);
+        Assert.Equal("EcuInfoRow_Ok", vm.Rows[0].StateKey);
+    }
+
+    [Fact]
+    public async Task APartialResult_IsNotShownAsComplete_AndAMissingValueIsADash()
+    {
+        var (_, source, vm) = await CreateAsync();
+        source.Next = Result(OperationStatus.PartialSuccess, new[]
         {
-            Assert.Null(row.Value);
-            Assert.Equal("EcuInfoRow_Unsupported", row.StateKey);
-            Assert.Equal("\u2014", row.DisplayValue);
+            Row("CalibrationId", OperationStatus.Success, "TEST-CAL"),
+            Row("Supplier", OperationStatus.Unsupported),
         });
+
+        await vm.ReadCommand.ExecuteAsync();
+
+        Assert.Equal("OpStatus_PartialSuccess", vm.StatusKey);
+        var supplier = Assert.Single(vm.Rows, row => row.Field == "Supplier");
+        Assert.Null(supplier.Value);
+        Assert.Equal("\u2014", supplier.DisplayValue);
+        Assert.Equal("EcuInfoRow_Unsupported", supplier.StateKey);
     }
 
     [Fact]
     public async Task DataThatIsNotText_IsShownAsRawBytes_NotAsAValue()
     {
-        var h = new Harness();
-        h.Mock.Adapter.ResponseOverride = sent =>
-            Convert.ToHexString(sent) == "22F189" ? new byte[] { 0x62, 0xF1, 0x89, 0x01, 0x02 } : null;
-        await h.ConnectAndScanAsync();
-        var vm = new EcuInfoViewModel(h.Diagnostics, h.Session);
-
-        await vm.ReadCommand.ExecuteAsync();
-
-        var version = Assert.Single(vm.Rows, row => row.Field == EcuInfoField.SoftwareVersion);
-        Assert.Null(version.Value);
-        Assert.Equal("01 02", version.RawValue);
-        Assert.Equal("01 02", version.DisplayValue);
-        Assert.Equal("EcuInfoRow_Raw", version.StateKey);
-        Assert.Equal("OpStatus_PartialSuccess", vm.StatusKey);
-    }
-
-    [Fact]
-    public async Task SeveralCalibrationIds_AreSeveralRows()
-    {
-        var items = Encoding.ASCII.GetBytes("SIMULATED-CAL-0ASIMULATED-CAL-0B");
-        var reply = new byte[] { 0x49, 0x04, 0x02 }.Concat(items).ToArray();
-        var h = new Harness();
-        h.Mock.Adapter.ResponseOverride = sent => Convert.ToHexString(sent) == "0904" ? reply : null;
-        await h.ConnectAndScanAsync();
-        var vm = new EcuInfoViewModel(h.Diagnostics, h.Session);
-
-        await vm.ReadCommand.ExecuteAsync();
-
-        var values = vm.Rows.Where(row => row.Field == EcuInfoField.CalibrationId).Select(row => row.Value).ToList();
-        Assert.Equal(new[] { "SIMULATED-CAL-0A", "SIMULATED-CAL-0B" }, values);
-    }
-
-    [Fact]
-    public async Task ATransportError_ShowsNoValues_AndTheEnginesStatus()
-    {
-        var h = new Harness();
-        await h.ConnectAndScanAsync();
-        var vm = new EcuInfoViewModel(h.Diagnostics, h.Session);
-        h.Mock.Adapter.Fault = Adapters.Mock.MockFault.TransportError;
-
-        await vm.ReadCommand.ExecuteAsync();
-
-        Assert.Equal("OpStatus_TransportError", vm.StatusKey);
-        Assert.NotEmpty(vm.Rows);
-        Assert.All(vm.Rows, row =>
+        var (_, source, vm) = await CreateAsync();
+        source.Next = Result(OperationStatus.PartialSuccess, new[]
         {
-            Assert.Null(row.Value);
-            Assert.Equal("EcuInfoRow_Unreadable", row.StateKey);
+            Row("SoftwareVersion", OperationStatus.PartialSuccess, null, "01 02"),
         });
+
+        await vm.ReadCommand.ExecuteAsync();
+
+        var row = Assert.Single(vm.Rows);
+        Assert.Null(row.Value);
+        Assert.Equal("01 02", row.DisplayValue);
+        Assert.Equal("EcuInfoRow_Raw", row.StateKey);
+    }
+
+    [Fact]
+    public async Task SeveralRowsForTheSameField_AreAllShown()
+    {
+        var (_, source, vm) = await CreateAsync();
+        source.Next = Result(OperationStatus.Success, new[]
+        {
+            Row("CalibrationId", OperationStatus.Success, "A"),
+            Row("CalibrationId", OperationStatus.Success, "B"),
+        });
+
+        await vm.ReadCommand.ExecuteAsync();
+
+        Assert.Equal(new[] { "A", "B" }, vm.Rows.Select(row => row.Value).ToArray());
+    }
+
+    [Fact]
+    public async Task WhenTheEngineReturnsNoData_NoRowsAreShown_AndTheStatusIsTheEngines()
+    {
+        var (_, source, vm) = await CreateAsync();
+        source.Next = Result(OperationStatus.Cancelled, null);
+
+        await vm.ReadCommand.ExecuteAsync();
+
+        Assert.Empty(vm.Rows);
+        Assert.False(vm.IsSimulated);
+        Assert.Equal("OpStatus_Cancelled", vm.StatusKey);
+    }
+
+    [Fact]
+    public async Task ALostConnection_EndsTheSession()
+    {
+        var (h, source, vm) = await CreateAsync();
+        source.Next = Result(OperationStatus.NotConnected, null);
+
+        await vm.ReadCommand.ExecuteAsync();
+
+        Assert.Equal("OpStatus_NotConnected", vm.StatusKey);
+        Assert.False(h.Session.IsActive);
+    }
+
+    [Fact]
+    public async Task AFailingSource_IsReportedAsFailed_NotAsSuccess()
+    {
+        var h = new Harness();
+        await h.ConnectAndScanAsync();
+        var vm = new EcuInfoViewModel(new ThrowingSource(), h.Session);
+
+        await vm.ReadCommand.ExecuteAsync();
+
+        Assert.Empty(vm.Rows);
+        Assert.Equal("OpStatus_Failed", vm.StatusKey);
+    }
+
+    [Fact]
+    public async Task TheDefaultSource_SaysItIsNotConnected_AndInventsNothing()
+    {
+        var h = new Harness();
+        await h.ConnectAndScanAsync();
+        var vm = new EcuInfoViewModel(new UnavailableEcuInfoSource(), h.Session);
+
+        await vm.ReadCommand.ExecuteAsync();
+
+        Assert.Empty(vm.Rows);
+        Assert.Equal("OpStatus_Unsupported", vm.StatusKey);
+        Assert.False(string.IsNullOrEmpty(vm.StatusDetail));
     }
 
     [Fact]
     public void Read_IsDisabled_WithoutASession()
     {
         var h = new Harness();
-        var vm = new EcuInfoViewModel(h.Diagnostics, h.Session);
+        var vm = new EcuInfoViewModel(new FakeSource(), h.Session);
 
         Assert.False(vm.ReadCommand.CanExecute(null));
     }
@@ -124,8 +170,21 @@ public class EcuInfoViewModelTests
     [InlineData(OperationStatus.Failed, "EcuInfoRow_Failed")]
     public void EveryRowStatus_MapsToItsOwnLabel(OperationStatus status, string expectedKey)
     {
-        var row = new EcuInfoRow(EcuInfoField.Supplier, status, null, null, "x", null);
+        Assert.Equal(expectedKey, Row("Supplier", status).StateKey);
+    }
 
-        Assert.Equal(expectedKey, row.StateKey);
+    private sealed class FakeSource : IEcuInfoSource
+    {
+        public OperationResult<IReadOnlyList<EcuInfoRow>> Next { get; set; } =
+            Result(OperationStatus.Unsupported, null);
+
+        public Task<OperationResult<IReadOnlyList<EcuInfoRow>>> ReadAsync(
+            Guid sessionId, string ecuId, CancellationToken ct) => Task.FromResult(Next);
+    }
+
+    private sealed class ThrowingSource : IEcuInfoSource
+    {
+        public Task<OperationResult<IReadOnlyList<EcuInfoRow>>> ReadAsync(
+            Guid sessionId, string ecuId, CancellationToken ct) => throw new InvalidOperationException("boom");
     }
 }

@@ -8,9 +8,11 @@ namespace Diagnostic.Presentation.ViewModels;
 /// <summary>
 /// One identification value of an ECU, shown by its own status (not by the overall result).
 /// Nothing is invented: a field without a value shows a dash and the reason in <see cref="StateKey"/>.
+/// <paramref name="Field"/> is the field name (PartNumber, SoftwareVersion, HardwareNumber, Supplier,
+/// CalibrationId, EcuName); it selects the localized label.
 /// </summary>
 public sealed record EcuInfoRow(
-    EcuInfoField Field,
+    string Field,
     OperationStatus Status,
     string? Value,
     string? RawValue,
@@ -38,16 +40,16 @@ public sealed record EcuInfoRow(
 /// <summary>Reads the ECU identification fields (part number, software version, ...). Read-only.</summary>
 public sealed class EcuInfoViewModel : EcuScopedViewModel
 {
-    private readonly IDiagnosticService _diagnostics;
+    private readonly IEcuInfoSource _source;
     private bool _isSimulated;
 
     public EcuInfoViewModel(
-        IDiagnosticService diagnostics,
+        IEcuInfoSource source,
         AppSession session,
         ILogger<EcuInfoViewModel>? logger = null)
         : base(session, logger)
     {
-        _diagnostics = diagnostics ?? throw new ArgumentNullException(nameof(diagnostics));
+        _source = source ?? throw new ArgumentNullException(nameof(source));
 
         ReadCommand = Track(new AsyncRelayCommand(
             ReadAsync, () => !IsBusy && Session.IsActive && SelectedEcu is not null));
@@ -80,21 +82,15 @@ public sealed class EcuInfoViewModel : EcuScopedViewModel
             return;
         }
 
-        var result = await _diagnostics.ReadEcuInfoAsync(info.SessionId, ecu.EcuId, CancellationToken.None);
+        var result = await _source.ReadAsync(info.SessionId, ecu.EcuId, CancellationToken.None);
 
         Rows.Clear();
         IsSimulated = result.Data is not null && result.IsSimulated;
         if (result.Data is not null)
         {
-            foreach (var entry in result.Data.Entries)
+            foreach (var row in result.Data)
             {
-                Rows.Add(new EcuInfoRow(
-                    entry.Field,
-                    entry.Status,
-                    entry.Value,
-                    entry.RawValue,
-                    entry.Identifier,
-                    entry.Message));
+                Rows.Add(row);
             }
         }
 

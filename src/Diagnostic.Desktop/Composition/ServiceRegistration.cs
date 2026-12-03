@@ -26,6 +26,10 @@ public static class ServiceRegistration
         services.AddSingleton<IVciAdapter>(sp => sp.GetRequiredService<IDiagnosticBackend>().Adapter);
         services.AddSingleton<IDiagnosticService>(sp => sp.GetRequiredService<IDiagnosticBackend>().Diagnostics);
 
+        // TEMPORARY: ECU information is not bound to the engine until the contract (PR #15) is approved.
+        // After approval, replace this with an adapter over IDiagnosticService.ReadEcuInfoAsync.
+        services.AddSingleton<IEcuInfoSource, UnavailableEcuInfoSource>();
+
         services.AddSingleton<AppSession>();
         services.AddSingleton<ThemeService>();
         services.AddSingleton(LocalizationService.Instance);
