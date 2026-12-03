@@ -39,7 +39,7 @@ public class CompositionTests
         _ = provider.GetRequiredService<MainViewModel>();
         var navigation = provider.GetRequiredService<INavigationService>();
 
-        foreach (var key in new[] { "dashboard", "connection", "vehicle", "scan", "dtc", "livedata", "freezeframe", "reports" })
+        foreach (var key in new[] { "dashboard", "connection", "vehicle", "scan", "dtc", "livedata", "freezeframe", "ecuinfo", "reports" })
         {
             Assert.True(navigation.NavigateTo(key));
             Assert.IsNotType<PlaceholderViewModel>(navigation.Current);

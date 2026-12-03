@@ -14,6 +14,7 @@
     <sys:String x:Key="NavDtc">Fault Codes (DTC)</sys:String>
     <sys:String x:Key="NavLiveData">Live Data</sys:String>
     <sys:String x:Key="NavFreezeFrame">Freeze Frame</sys:String>
+    <sys:String x:Key="NavEcuInfo">ECU Information</sys:String>
     <sys:String x:Key="NavReports">Reports</sys:String>
 
     <sys:String x:Key="PlaceholderNotImplemented">This screen is not implemented yet.</sys:String>
@@ -95,6 +96,25 @@
     <sys:String x:Key="FreezeValue">Value</sys:String>
     <sys:String x:Key="FreezeUnit">Unit</sys:String>
     <sys:String x:Key="FreezeNone">No freeze frame is stored for this request.</sys:String>
+
+    <sys:String x:Key="EcuInfoRead">Read ECU information</sys:String>
+    <sys:String x:Key="EcuInfoColField">Field</sys:String>
+    <sys:String x:Key="EcuInfoColValue">Value</sys:String>
+    <sys:String x:Key="EcuInfoColState">State</sys:String>
+    <sys:String x:Key="EcuInfoColDetail">Details</sys:String>
+    <sys:String x:Key="EcuInfoColId">Request</sys:String>
+    <sys:String x:Key="EcuInfoField_PartNumber">Part number</sys:String>
+    <sys:String x:Key="EcuInfoField_SoftwareVersion">Software version</sys:String>
+    <sys:String x:Key="EcuInfoField_HardwareNumber">Hardware number</sys:String>
+    <sys:String x:Key="EcuInfoField_Supplier">Supplier</sys:String>
+    <sys:String x:Key="EcuInfoField_CalibrationId">Calibration ID</sys:String>
+    <sys:String x:Key="EcuInfoField_EcuName">ECU name</sys:String>
+    <sys:String x:Key="EcuInfoRow_Ok">Read from the ECU</sys:String>
+    <sys:String x:Key="EcuInfoRow_Raw">Raw data — not readable text</sys:String>
+    <sys:String x:Key="EcuInfoRow_Unsupported">Not supported by this ECU</sys:String>
+    <sys:String x:Key="EcuInfoRow_NotApplicable">Not available right now</sys:String>
+    <sys:String x:Key="EcuInfoRow_Unreadable">Could not be read</sys:String>
+    <sys:String x:Key="EcuInfoRow_Failed">Read failed</sys:String>
 
     <sys:String x:Key="OpStatus_Success">Completed successfully.</sys:String>
     <sys:String x:Key="OpStatus_PartialSuccess">Completed partially — the data may be incomplete (see details).</sys:String>
