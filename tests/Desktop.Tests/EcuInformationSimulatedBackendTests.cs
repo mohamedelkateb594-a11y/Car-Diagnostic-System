@@ -1,5 +1,6 @@
 using Contracts;
 using Diagnostic.Desktop.Composition;
+using Diagnostic.Presentation;
 using Diagnostic.Presentation.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -72,7 +73,7 @@ public class EcuInformationSimulatedBackendTests
         Assert.All(unsupported, row =>
         {
             Assert.Null(row.Value);
-            Assert.Equal("\u2014", row.DisplayValue);
+            Assert.Equal("—", row.DisplayValue);
             Assert.Equal("EcuInfoRow_Unsupported", row.StateKey);
         });
         Assert.Contains(vm.Rows, row => row.Status == OperationStatus.Success && row.Value is not null);
