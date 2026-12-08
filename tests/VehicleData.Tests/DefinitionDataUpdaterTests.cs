@@ -30,15 +30,10 @@ public sealed class DefinitionDataUpdaterTests : IDisposable
     {
         var meta = dataVersion is null
             ? string.Empty
-            : $$""""meta": {"format_version": 1, "data_version": {{dataVersion}}},""";
-        return $$"""
-            {
-              {{meta}}
-              "sources": [
-                {"key": "s1", "name": "{{sourceName}}", "license": "test-only", "verification": "{{verification}}"}
-              ]
-            }
-            """;
+            : "\"meta\": {\"format_version\": 1, \"data_version\": " + dataVersion.Value + "}, ";
+        return "{ " + meta
+            + "\"sources\": [ {\"key\": \"s1\", \"name\": \"" + sourceName
+            + "\", \"license\": \"test-only\", \"verification\": \"" + verification + "\"} ] }";
     }
 
     private string Write(string name, string content)
@@ -128,7 +123,7 @@ public sealed class DefinitionDataUpdaterTests : IDisposable
         Assert.Equal("DEFS_NOT_JSON", r1.Code);
         Assert.Equal("DEFS_INVALID", r2.Code);
         Assert.Equal("DEFS_NOT_FOUND", r3.Code);
-        Assert.All(new[] { r1, r2, r3 }, r => Assert.Equal(DefinitionUpdateOutcome.Rejected, r.Outcome));
+        Assert.All(new[] { r1, r2, r3 }, x => Assert.Equal(DefinitionUpdateOutcome.Rejected, x.Outcome));
         Assert.Equal(before, File.ReadAllBytes(target));
         Assert.Empty(Directory.GetFiles(_dir, "*.tmp"));
     }
