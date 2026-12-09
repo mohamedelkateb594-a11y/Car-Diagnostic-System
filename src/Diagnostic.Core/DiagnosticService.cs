@@ -408,6 +408,21 @@ public sealed class DiagnosticService : IDiagnosticService
                 session, OperationStatus.PartialSuccess, snapshot, string.Join("; ", omitted), firstErrorCode);
     }
 
+    /// <summary>
+    /// Lists the ECUs that answer one read-only request. The ids are not yet accepted by the other methods.
+    /// </summary>
+    public async Task<OperationResult<IReadOnlyList<DiscoveredEcu>>> DiscoverEcusAsync(
+        Guid sessionId, CancellationToken ct)
+    {
+        if (!TryGetSession<IReadOnlyList<DiscoveredEcu>>(sessionId, ct, out var session, out var failure))
+        {
+            return failure;
+        }
+
+        var found = await _connection.DiscoverEcusAsync(session.Generation, ct);
+        return Result(session, found.Status, found.Data, found.Message, found.ErrorCode);
+    }
+
     private static bool IsAbort(OperationStatus status) =>
         status is OperationStatus.Cancelled or OperationStatus.NotConnected;
 
