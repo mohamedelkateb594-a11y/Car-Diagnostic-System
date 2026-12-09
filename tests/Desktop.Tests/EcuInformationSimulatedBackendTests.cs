@@ -91,7 +91,9 @@ public class EcuInformationSimulatedBackendTests
         await freeze.ReadCommand.ExecuteAsync();
 
         Assert.Equal("OpStatus_Success", info.StatusKey);
-        Assert.Equal("OpStatus_Success", freeze.StatusKey);
+        // The sample freeze frame contains only a subset of the sedan's supported PIDs.
+        // The engine correctly reports PartialSuccess while still returning the available rows.
+        Assert.Equal("OpStatus_PartialSuccess", freeze.StatusKey);
         Assert.NotEmpty(freeze.Rows);
     }
 }
