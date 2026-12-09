@@ -15,6 +15,16 @@
       the advisory, do NOT re-add the suppression: report and decide again.
     -->
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />
+
+    <!--
+      Ed25519 signature verification for definition update packages. .NET 10 has no Ed25519 type in the base class
+      library (checked 2026-12-09), so no hand-written crypto: BouncyCastle.Cryptography is managed code (no native
+      library), MIT licence, and is the candidate named in docs/vehicle-data/PACKAGE_SIGNING_DESIGN.md section 6.
+      NEW DEPENDENCY: pending owner approval. Fallback if refused: ECDSA P-256 from System.Security.Cryptography
+      (only src/VehicleData/Ed25519Verifier.cs would change). If the NuGet audit in CI reports an advisory for this
+      version, do not suppress it: report and decide again.
+    -->
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.6.2" />
   </ItemGroup>
 
   <ItemGroup>
