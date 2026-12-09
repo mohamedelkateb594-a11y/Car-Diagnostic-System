@@ -20,4 +20,18 @@ public interface IDiagnosticService
 
     Task<OperationResult<FreezeFrameRecord?>> ReadFreezeFrameAsync(
         Guid sessionId, string ecuId, string? dtcCode, CancellationToken ct);
+
+    /// <summary>
+    /// Reads identification fields of one ECU. Each field has its own status in <see cref="EcuInfo.Entries"/>.
+    /// An implementation that does not provide this method returns Unsupported.
+    /// </summary>
+    Task<OperationResult<EcuInfo>> ReadEcuInfoAsync(
+        Guid sessionId, string ecuId, CancellationToken ct) =>
+        Task.FromResult(new OperationResult<EcuInfo>(
+            OperationStatus.Unsupported,
+            null,
+            "This diagnostic service does not read ECU information.",
+            "NotImplemented",
+            DateTimeOffset.UtcNow,
+            false));
 }

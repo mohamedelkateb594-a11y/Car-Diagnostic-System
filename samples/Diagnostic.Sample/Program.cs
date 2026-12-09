@@ -30,6 +30,18 @@ foreach (var adapter in discovery.Data)
     var identity = await service.ReadVehicleIdentityAsync(id, ct);
     Console.WriteLine($"VIN [{identity.Status}]: {identity.Data?.Vin ?? "not available"}");
 
+    var ecuInfo = await service.ReadEcuInfoAsync(id, DiagnosticService.Obd2EcuId, ct);
+    if (ecuInfo.Data is null)
+    {
+        return Fail("ECU information", ecuInfo.Status);
+    }
+
+    Console.WriteLine($"ECU information [{ecuInfo.Status}]");
+    foreach (var entry in ecuInfo.Data.Entries)
+    {
+        Console.WriteLine($"  {entry.Field}: {entry.Value ?? $"not available ({entry.Status})"}");
+    }
+
     var scan = await service.FullScanAsync(id, ct);
     if (scan.Data is null)
     {

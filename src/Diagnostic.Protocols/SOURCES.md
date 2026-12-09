@@ -8,6 +8,8 @@ Consulted 2026-11-27, 2026-11-28 and 2026-11-30. Nothing here has been verified 
 | Mode 01 PID 01: light state bit, confirmed code count, ignition type bit, monitor availability and completeness bits (consulted 2026-11-30) | [Wikipedia: OBD-II PIDs](https://en.wikipedia.org/wiki/OBD-II_PIDs) | CC BY-SA 4.0 |
 | Service 02 uses the service 01 PIDs; PID 02 is the trigger DTC, zero means no frame | [Wikipedia: OBD-II PIDs](https://en.wikipedia.org/wiki/OBD-II_PIDs) | CC BY-SA 4.0 |
 | Service 02 request `02 PID frame` and response `42 PID frame data`, two byte examples | [AOSP Obd2CommandTest.java](https://android.googlesource.com/platform/packages/services/Car/+/master/tests/obd2_test/src/com/android/car/obd2/test/Obd2CommandTest.java), Copyright 2017 The Android Open Source Project; no code copied | Apache-2.0 |
+| Service 09: PID 00 support bitmap, PID 04 calibration ID (16-byte ASCII items, unused bytes 00), PID 0A ECU name (20 ASCII bytes, right padded with 00) (consulted 2026-12-01) | [Wikipedia: OBD-II PIDs](https://en.wikipedia.org/wiki/OBD-II_PIDs) | CC BY-SA 4.0 |
+| UDS data identifiers F187 (spare part number), F189 (software version number), F18A (system supplier identifier), F191 (hardware number) (consulted 2026-12-01) | [udsoncan data identifier list](https://udsoncan.readthedocs.io/en/v1.20.1/_modules/udsoncan/common/dids.html) by pylessard; no code copied | MIT |
 | ISO-TP frame types, PCI layout, flow status, block size, STmin | [Wikipedia: ISO 15765-2](https://en.wikipedia.org/wiki/ISO_15765-2) (cross-checked with the [Linux kernel ISO-TP documentation](https://docs.kernel.org/7.2/networking/iso15765-2.html), facts only) | CC BY-SA 4.0 |
 | UDS service identifiers 0x19/0x22, negative response format | [Wikipedia: Unified Diagnostic Services](https://en.wikipedia.org/wiki/Unified_Diagnostic_Services) | CC BY-SA 4.0 |
 | Response code values, sub-function 0x02, DTC status bits and DTC bit layout | [udsoncan](https://pypi.org/project/udsoncan/) ([docs](https://udsoncan.readthedocs.io/)) by pylessard; no code copied | MIT |
@@ -38,3 +40,7 @@ Each is marked in code or listed here and must be confirmed with real hardware:
 - Freeze frame: only frame 0 is read, and the service 01 support list selects the PIDs to request.
 - Monitor status: reserved bits are ignored, and one ECU answers.
 - No DTC descriptions are provided by this layer.
+- ECU information: services 22 and 09 use the addressing of the current connection, and no diagnostic session is opened.
+- ECU information: response code 31 to service 22 means that the ECU does not offer the identifier.
+- ECU information: identifier data is shown as text only when it is printable ASCII, because the sources give no encoding.
+- Service 09 PIDs 04 and 0A may carry a leading item count byte. An ECU name with 00 bytes inside it is not decoded.

@@ -51,9 +51,10 @@ public class ReliabilityTests
         await service.ReadDtcsAsync(id, Ecu, None);
         await service.ReadLiveDataAsync(id, Ecu, [], None);
         await service.ReadFreezeFrameAsync(id, Ecu, null, None);
+        await service.ReadEcuInfoAsync(id, Ecu, None);
         await service.EndSessionAsync(id, None);
 
-        byte[] readServices = [0x01, 0x02, 0x03, 0x07, 0x09];
+        byte[] readServices = [0x01, 0x02, 0x03, 0x07, 0x09, 0x22];
         Assert.NotEmpty(sent);
         Assert.All(sent, s => Assert.Contains(s, readServices));
     }
