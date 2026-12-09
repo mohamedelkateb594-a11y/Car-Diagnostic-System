@@ -1,5 +1,6 @@
 using System.Text;
 using Adapters.Abstractions;
+using Adapters.IsoTp;
 using Contracts;
 using Diagnostic.Protocols;
 
@@ -20,7 +21,7 @@ public enum MockFault
 /// Deterministic simulated adapter working at service-payload level. It never touches hardware and
 /// every result has IsSimulated = true. Configure it before use; settings are not thread-safe.
 /// </summary>
-public sealed class MockVciAdapter : IVciAdapter
+public sealed class MockVciAdapter : IVciAdapter, IEcuDiscoveryAdapter
 {
     private readonly IReadOnlyList<SimulatedVehicle> _vehicles;
     private readonly TimeProvider _time;
@@ -148,6 +149,53 @@ public sealed class MockVciAdapter : IVciAdapter
         }
     }
 
+    /// <summary>One SIMULATED ECU at the usual OBD-II 11-bit addresses. Injected faults apply here too.</summary>
+    public async Task<OperationResult<IReadOnlyList<DiscoveredEcu>>> DiscoverEcusAsync(
+        TimeSpan listenWindow, CancellationToken ct)
+    {
+        if (ct.IsCancellationRequested)
+        {
+            return Failure<IReadOnlyList<DiscoveredEcu>>(OperationStatus.Cancelled, "Cancelled", "Discovery cancelled.");
+        }
+
+        if (_connected is null)
+        {
+            return Failure<IReadOnlyList<DiscoveredEcu>>(
+                OperationStatus.NotConnected, "NotConnected", "No adapter is connected.");
+        }
+
+        switch (Fault)
+        {
+            case MockFault.Throw:
+                throw new InvalidOperationException("Simulated adapter exception.");
+            case MockFault.NoResponse:
+                try
+                {
+                    await Task.Delay(listenWindow, _time, ct);
+                }
+                catch (OperationCanceledException)
+                {
+                    return Failure<IReadOnlyList<DiscoveredEcu>>(
+                        OperationStatus.Cancelled, "Cancelled", "Discovery cancelled.");
+                }
+
+                return Failure<IReadOnlyList<DiscoveredEcu>>(
+                    OperationStatus.Timeout, "NoEcuResponse", "Simulated silence.");
+            case MockFault.TransportError:
+                return Failure<IReadOnlyList<DiscoveredEcu>>(
+                    OperationStatus.TransportError, "TransportError", "Simulated transport error.");
+            case MockFault.Disconnect:
+                _connected = null;
+                return Failure<IReadOnlyList<DiscoveredEcu>>(
+                    OperationStatus.TransportError, "ConnectionLost", "Simulated disconnection.");
+            case MockFault.MalformedResponse:
+                return Failure<IReadOnlyList<DiscoveredEcu>>(
+                    OperationStatus.InvalidResponse, "InvalidResponse", "Simulated malformed response.");
+            default:
+                return Success<IReadOnlyList<DiscoveredEcu>>([EcuDiscoveryMapping.FromCanAddress(0x7E0, 0x7E8, true)]);
+        }
+    }
+
     public ValueTask DisposeAsync()
     {
         _connected = null;
@@ -165,9 +213,44 @@ public sealed class MockVciAdapter : IVciAdapter
             0x07 when request.Length == 1 && vehicle.PendingDtcs is not null => Dtcs(0x47, vehicle.PendingDtcs),
             0x09 when request.Length == 2 && request[1] == 0x02 && vehicle.Vin is not null =>
                 [0x49, 0x02, 0x01, .. Encoding.ASCII.GetBytes(vehicle.Vin)],
+            0x09 when request.Length == 2 && vehicle.VehicleInfo is not null =>
+                VehicleInformation(vehicle, vehicle.VehicleInfo, request[1]),
             0x09 => Negative(service, 0x12),
+            0x22 when request.Length == 3 && vehicle.DataIdentifiers is not null =>
+                DataByIdentifier(vehicle.DataIdentifiers, request),
             _ => Negative(service, 0x11),
         };
+    }
+
+    private static byte[] VehicleInformation(
+        SimulatedVehicle vehicle, IReadOnlyDictionary<byte, byte[]> items, byte type)
+    {
+        if (type == 0x00)
+        {
+            List<byte> offered = [.. items.Keys];
+            if (vehicle.Vin is not null)
+            {
+                offered.Add(0x02);
+            }
+
+            uint bits = 0;
+            foreach (var supported in offered.Where(t => t is >= 1 and <= 32))
+            {
+                bits |= 1u << (32 - supported);
+            }
+
+            return [0x49, type, (byte)(bits >> 24), (byte)(bits >> 16), (byte)(bits >> 8), (byte)bits];
+        }
+
+        return items.TryGetValue(type, out var data) ? [0x49, type, .. data] : Negative(0x09, 0x12);
+    }
+
+    private static byte[] DataByIdentifier(IReadOnlyDictionary<ushort, byte[]> identifiers, byte[] request)
+    {
+        var identifier = (ushort)((request[1] << 8) | request[2]);
+        return identifiers.TryGetValue(identifier, out var data)
+            ? [0x62, request[1], request[2], .. data]
+            : Negative(0x22, 0x31);
     }
 
     private static byte[] CurrentData(SimulatedVehicle vehicle, byte pid)
