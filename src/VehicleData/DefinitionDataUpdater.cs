@@ -26,10 +26,9 @@ public sealed record DefinitionUpdateResult(
 /// temporary file next to the target, re-validated, and then swapped in (the previous file is kept as
 /// "&lt;target&gt;.bak"). A failure at any step leaves the current target untouched.
 ///
-/// Temporary decision: this checks format validity, version order and the sample-data flag. It does NOT prove who
-/// produced the file (no signature check yet; SHA-256 is an integrity value only). Authenticity is the job of the
-/// Ed25519 scheme in docs/vehicle-data/PACKAGE_SIGNING_DESIGN.md; call that verification before Install once it
-/// exists. Do not treat an installed file as trusted source data on the strength of this class alone.
+/// <see cref="Install"/> on its own does NOT prove who produced the file. Authenticity comes from
+/// <see cref="SignedPackageInstaller"/> (Ed25519, see docs/vehicle-data/PACKAGE_SIGNING_DESIGN.md), which calls
+/// <see cref="InstallBytes"/> only after the signature, hash and version checks passed.
 /// </summary>
 public static class DefinitionDataUpdater
 {
@@ -45,6 +44,7 @@ public static class DefinitionDataUpdater
         ArgumentException.ThrowIfNullOrWhiteSpace(candidatePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(targetPath);
 
+        byte[] bytes;
         try
         {
             var info = new FileInfo(candidatePath);
@@ -54,7 +54,25 @@ public static class DefinitionDataUpdater
                 return Rejected("DEFS_TOO_LARGE", "Update file is too large.", null, null);
 
             // Read once; validate and write these same bytes so the file cannot change in between.
-            var bytes = File.ReadAllBytes(candidatePath);
+            bytes = File.ReadAllBytes(candidatePath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Rejected("UPDATE_IO_ERROR", "Could not read the update file: " + ex.Message, null, null);
+        }
+
+        return InstallBytes(bytes, targetPath, allowDowngrade, allowSampleData);
+    }
+
+    /// <summary>Same as <see cref="Install"/> for bytes already in memory (e.g. a signature-verified payload).</summary>
+    public static DefinitionUpdateResult InstallBytes(
+        byte[] bytes, string targetPath, bool allowDowngrade = false, bool allowSampleData = false)
+    {
+        ArgumentNullException.ThrowIfNull(bytes);
+        ArgumentException.ThrowIfNullOrWhiteSpace(targetPath);
+
+        try
+        {
             var candidate = VehicleDefinitionLoader.Parse(bytes);
 
             VehicleDefinitionSet? current = null;
