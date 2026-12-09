@@ -26,6 +26,10 @@ public static class ServiceRegistration
         services.AddSingleton<IVciAdapter>(sp => sp.GetRequiredService<IDiagnosticBackend>().Adapter);
         services.AddSingleton<IDiagnosticService>(sp => sp.GetRequiredService<IDiagnosticBackend>().Diagnostics);
 
+        // ECU information goes through the approved contract (IDiagnosticService.ReadEcuInfoAsync).
+        // An engine that does not implement it answers Unsupported and the screen says so.
+        services.AddSingleton<IEcuInfoSource, DiagnosticServiceEcuInfoSource>();
+
         services.AddSingleton<AppSession>();
         services.AddSingleton<ThemeService>();
         services.AddSingleton(LocalizationService.Instance);
@@ -40,6 +44,7 @@ public static class ServiceRegistration
         services.AddSingleton<DtcViewModel>();
         services.AddSingleton<LiveDataViewModel>();
         services.AddSingleton<FreezeFrameViewModel>();
+        services.AddSingleton<EcuInfoViewModel>();
         services.AddSingleton(sp =>
         {
             var localization = sp.GetRequiredService<LocalizationService>();
@@ -61,6 +66,7 @@ public static class ServiceRegistration
                 ["dtc"] = () => sp.GetRequiredService<DtcViewModel>(),
                 ["livedata"] = () => sp.GetRequiredService<LiveDataViewModel>(),
                 ["freezeframe"] = () => sp.GetRequiredService<FreezeFrameViewModel>(),
+                ["ecuinfo"] = () => sp.GetRequiredService<EcuInfoViewModel>(),
                 ["reports"] = () => sp.GetRequiredService<ReportsViewModel>(),
             };
 

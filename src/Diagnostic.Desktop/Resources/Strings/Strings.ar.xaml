@@ -14,6 +14,7 @@
     <sys:String x:Key="NavDtc">أكواد الأعطال (DTC)</sys:String>
     <sys:String x:Key="NavLiveData">البيانات الحية</sys:String>
     <sys:String x:Key="NavFreezeFrame">لقطة التجميد</sys:String>
+    <sys:String x:Key="NavEcuInfo">معلومات وحدة التحكم</sys:String>
     <sys:String x:Key="NavReports">التقارير</sys:String>
 
     <sys:String x:Key="PlaceholderNotImplemented">هذه الشاشة لم تُنفَّذ بعد.</sys:String>
@@ -95,6 +96,25 @@
     <sys:String x:Key="FreezeValue">القيمة</sys:String>
     <sys:String x:Key="FreezeUnit">الوحدة</sys:String>
     <sys:String x:Key="FreezeNone">لا توجد لقطة تجميد مخزّنة لهذا الطلب.</sys:String>
+
+    <sys:String x:Key="EcuInfoRead">قراءة معلومات الوحدة</sys:String>
+    <sys:String x:Key="EcuInfoColField">الحقل</sys:String>
+    <sys:String x:Key="EcuInfoColValue">القيمة</sys:String>
+    <sys:String x:Key="EcuInfoColState">الحالة</sys:String>
+    <sys:String x:Key="EcuInfoColDetail">التفاصيل</sys:String>
+    <sys:String x:Key="EcuInfoColId">الطلب</sys:String>
+    <sys:String x:Key="EcuInfoField_PartNumber">رقم القطعة</sys:String>
+    <sys:String x:Key="EcuInfoField_SoftwareVersion">إصدار البرنامج</sys:String>
+    <sys:String x:Key="EcuInfoField_HardwareNumber">رقم العتاد</sys:String>
+    <sys:String x:Key="EcuInfoField_Supplier">المورّد</sys:String>
+    <sys:String x:Key="EcuInfoField_CalibrationId">معرّف المعايرة</sys:String>
+    <sys:String x:Key="EcuInfoField_EcuName">اسم الوحدة</sys:String>
+    <sys:String x:Key="EcuInfoRow_Ok">قُرئت من الوحدة</sys:String>
+    <sys:String x:Key="EcuInfoRow_Raw">بيانات خام — ليست نصًا مقروءًا</sys:String>
+    <sys:String x:Key="EcuInfoRow_Unsupported">غير مدعومة في هذه الوحدة</sys:String>
+    <sys:String x:Key="EcuInfoRow_NotApplicable">غير متاحة حاليًا</sys:String>
+    <sys:String x:Key="EcuInfoRow_Unreadable">تعذّرت القراءة</sys:String>
+    <sys:String x:Key="EcuInfoRow_Failed">فشلت القراءة</sys:String>
 
     <sys:String x:Key="OpStatus_Success">تمت العملية بنجاح.</sys:String>
     <sys:String x:Key="OpStatus_PartialSuccess">تمت العملية جزئيًا — قد تكون البيانات ناقصة (انظر التفاصيل).</sys:String>

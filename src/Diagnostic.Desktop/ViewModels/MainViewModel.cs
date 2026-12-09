@@ -74,6 +74,7 @@ public sealed class MainViewModel : ViewModelBase
         Register("dtc", "NavDtc", "C-104");
         Register("livedata", "NavLiveData", "C-105");
         Register("freezeframe", "NavFreezeFrame", null);
+        Register("ecuinfo", "NavEcuInfo", null);
         Register("reports", "NavReports", "C-107");
     }
 
