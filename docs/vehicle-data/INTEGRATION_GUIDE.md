@@ -9,31 +9,32 @@ Owner: Developer B. Nothing here changes a shared contract (`src/Contracts`); `O
 ## 1. Wire it in (Developer C: Windows app; Developer A: diagnostic engine if it needs definitions)
 1. Add a project reference to `src/VehicleData/VehicleData.csproj` from the consuming project (new reference only; no
    edit of VehicleData files).
-2. Create ONE instance at application start and share it (it is thread-safe for reads and reloads):
+2. Create ONE instance at application start and share it (reads and reloads are thread-safe):
    ```csharp
    var vehicleData = VehicleDataService.CreateDefault();   // %LOCALAPPDATA%\CarDiagnosticSystem\VehicleData\vehicle-definitions.json
-   var loaded = vehicleData.Load();                          // never throws for bad data
+   var seed = Path.Combine(AppContext.BaseDirectory, "vehicle-definitions.json");   // the file the installer ships
+   var loaded = vehicleData.LoadOrSeed(seed);               // copies the seed on first run only; never throws for bad data
    ```
-3. Handle the result by `loaded.ErrorCode`: `DB_NOT_FOUND` (first run: see section 2), `DB_SCHEMA_UNSUPPORTED`,
-   `DB_UNREADABLE`. In every failure case the UI must say that vehicle data is unavailable; it must not invent data.
+3. Handle the result by `loaded.ErrorCode`: `DB_SEED_NOT_FOUND`, `DB_SEED_INVALID`, `DB_SEED_COPY_FAILED` (first run),
+   `DB_NOT_FOUND`, `DB_SCHEMA_UNSUPPORTED`, `DB_UNREADABLE` (existing user file; it is never replaced automatically).
+   In every failure case the UI must say that vehicle data is unavailable; it must not invent data.
 4. Read through `vehicleData.Reader` (`IVehicleDefinitionReader`, null until a load succeeded) and show
    `vehicleData.Definitions.ContainsSampleData` to the user when true (sample data is not verified).
 5. Updates: `vehicleData.ApplyPackage(folder, verifier)` with a `DefinitionPackageVerifier` built from the embedded root
    public key(s) (section 4). After `Installed` the new data is already loaded; re-query the reader.
 
-Tested in CI: file loading, validation, reload, failed reload keeps old data, signed package verification and install,
-rollback, interoperability with the release tool. **Not tested:** any real vehicle, a real installer, the UI.
+Tested in CI: file loading, validation, reload, failed reload keeps old data, first-run seeding (including the real
+bundled seed answering a Toyota Corolla search), signed package verification and install, rollback, interoperability
+with the release tool. **Not tested:** any real vehicle, a real installer, the UI.
 
 ## 2. First-run seed file (agreement needed with Developer C)
 The app reads a per-user writable file, not the install folder (Program Files is read-only for normal users, so updates
-would fail there). Proposal, for C to confirm or counter-propose:
-1. The installer ships `vehicle-definitions.json` (from `data/vehicle-definitions/sources/seed_data.json`, plus a `meta`
-   block with `data_version`) next to the application as the **seed**.
-2. On start, if `VehicleDataService.CreateDefault().DefinitionFilePath` does not exist, the app copies the seed there
-   (`File.Copy`, no overwrite) and calls `Load()`.
-3. Never overwrite an existing user file at start-up or on upgrade; only `ApplyPackage` changes it.
-If C prefers that B provides the copy helper inside `VehicleDataService`, say so on the PR and B will add
-`EnsureSeed(string seedPath)` (about 15 lines, within B's files).
+would fail there). Implemented in `LoadOrSeed`; what C must do:
+1. The installer ships `data/vehicle-definitions/sources/seed_data.json` as `vehicle-definitions.json` next to the
+   executable (copy-to-output in the Desktop project, or an installer file entry). The bundled seed has no `meta`
+   block, so its `data_version` is 0; every signed package (data_version >= 1) is therefore newer.
+2. Call `LoadOrSeed(thatPath)` at start-up as in section 1.
+3. Never overwrite the user file at start-up or on upgrade; only `ApplyPackage` changes it.
 
 ## 3. Release key ceremony (owner action, no code)
 Tool: `tools/package-signing/pkgsign.py` (needs Python 3 and the `cryptography` package). Run on an offline/trusted
@@ -52,6 +53,7 @@ machine, with the output folder OUTSIDE any git repository (the tool refuses oth
        --release-key release-2026-1.private.pem --key-id release-2026-1 --keyset-dir keyset --out-dir package-1
    python pkgsign.py verify --package-dir package-1 --root-public <root public b64>
    ```
+   The payload needs `meta.data_version >= 1` (add a `meta` block to the seed before the first release).
 5. Revocation: issue a new keyset with a higher `--keyset-version` and `--revoke <key id>`.
 
 ## 4. Embedding the root public keys (Developer B, after step 3 above)
@@ -61,5 +63,5 @@ is no unsigned or developer mode). The tests use throw-away keys that exist only
 deleted.
 
 ## 5. Remaining B work after MVP wiring
-- `EnsureSeed` helper (if C asks), embedding the real root public keys.
+- Embedding the real root public keys (needs the public keys from the owner).
 - Removing the SQLite code (deferred by the project owner; do not remove now).
