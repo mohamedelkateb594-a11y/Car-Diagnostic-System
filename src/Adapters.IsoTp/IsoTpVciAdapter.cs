@@ -37,7 +37,12 @@ public sealed class IsoTpVciAdapter : IVciAdapter
         _time = timeProvider ?? TimeProvider.System;
     }
 
-    public bool IsConnected => _transport is not null;
+    /// <summary>
+    /// False after the channel was retired because it did not end a cancelled read (see
+    /// <see cref="CanChannelHealth"/>). Connect again to open a new channel.
+    /// </summary>
+    public bool IsConnected =>
+        _transport is not null && _channel is { } channel && !CanChannelHealth.IsRetired(channel);
 
     public Task<IReadOnlyList<AdapterInfo>> DiscoverAsync(CancellationToken ct)
     {
@@ -62,6 +67,12 @@ public sealed class IsoTpVciAdapter : IVciAdapter
             return Result(OperationStatus.Failed, false, "Unknown adapter.", "AdapterNotFound");
         }
 
+        if (_transport is not null && !IsConnected)
+        {
+            // The channel was retired: it may still hold an unfinished read, so it is released and replaced.
+            await CloseAsync().ConfigureAwait(false);
+        }
+
         if (_transport is not null)
         {
             return Result(OperationStatus.Failed, false, "The adapter is already connected.", "AdapterBusy");
@@ -71,6 +82,16 @@ public sealed class IsoTpVciAdapter : IVciAdapter
         try
         {
             channel = _openChannel();
+            if (CanChannelHealth.IsRetired(channel))
+            {
+                await ReleaseAsync(channel).ConfigureAwait(false);
+                return Result(
+                    OperationStatus.TransportError,
+                    false,
+                    "The channel still has an unfinished read; open a new channel.",
+                    "CanChannelRetired");
+            }
+
             _transport = new IsoTpTransport(channel, _options, _time);
             _channel = channel;
             return Result(OperationStatus.Success, true, null, null);

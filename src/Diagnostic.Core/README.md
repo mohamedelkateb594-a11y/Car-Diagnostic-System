@@ -50,6 +50,7 @@ IDiagnosticService described = new DtcDescribingDiagnosticService(diagnostics, J
 | Function | Level | Notes |
 | --- | --- | --- |
 | Discovery, connect, disconnect | Simulated | One connection and one session at a time |
+| OBD-II ECU discovery on 11-bit CAN | Simulated | `Obd2CanEcuDiscovery`; `IDiagnosticService` does not use it yet |
 | VIN (service 09 PID 02) | Simulated | |
 | Stored and pending DTCs (services 03, 07) | Simulated | Descriptions only through `DtcDescribingDiagnosticService` |
 | Live data (service 01) | Simulated | PIDs listed in `Obd2PidCatalog`, only when the ECU reports support |

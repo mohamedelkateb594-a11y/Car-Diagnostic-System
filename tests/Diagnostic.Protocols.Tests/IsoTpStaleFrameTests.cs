@@ -23,6 +23,23 @@ public class IsoTpStaleFrameTests
         Assert.Equal("410C2222", Convert.ToHexString(second.Value));
     }
 
+    [Fact]
+    public async Task Read_abandoned_by_a_timeout_does_not_take_the_next_reply()
+    {
+        var channel = new LateChannel();
+        var transport = new IsoTpTransport(channel, new IsoTpOptions(0x100, 0x200, false));
+
+        var first = await transport.ExchangeAsync(
+            [0x01, 0x0C], TimeSpan.FromMilliseconds(100), CancellationToken.None);
+        channel.Reply = [0x04, 0x41, 0x0C, 0x22, 0x22];
+        var second = await transport.ExchangeAsync(
+            [0x01, 0x0C], TimeSpan.FromSeconds(2), CancellationToken.None);
+
+        Assert.Null(first.Value);
+        Assert.NotNull(second.Value);
+        Assert.Equal("410C2222", Convert.ToHexString(second.Value));
+    }
+
     private sealed class LateChannel : ICanChannel
     {
         private readonly Channel<CanFrame> _incoming = Channel.CreateUnbounded<CanFrame>();
