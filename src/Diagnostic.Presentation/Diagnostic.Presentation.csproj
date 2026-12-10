@@ -21,6 +21,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Contracts\Contracts.csproj" />
     <ProjectReference Include="..\Adapters.Abstractions\Adapters.Abstractions.csproj" />
+    <!-- Read-only vehicle definition data (Developer B). Only VehicleDataService is used to load it. -->
+    <ProjectReference Include="..\VehicleData\VehicleData.csproj" />
   </ItemGroup>
 
 </Project>
