@@ -40,6 +40,7 @@ public static class ServiceRegistration
         services.AddSingleton<DtcViewModel>();
         services.AddSingleton<LiveDataViewModel>();
         services.AddSingleton<FreezeFrameViewModel>();
+        services.AddSingleton<EcuInfoViewModel>();
         services.AddSingleton(sp =>
         {
             var localization = sp.GetRequiredService<LocalizationService>();
@@ -61,6 +62,7 @@ public static class ServiceRegistration
                 ["dtc"] = () => sp.GetRequiredService<DtcViewModel>(),
                 ["livedata"] = () => sp.GetRequiredService<LiveDataViewModel>(),
                 ["freezeframe"] = () => sp.GetRequiredService<FreezeFrameViewModel>(),
+                ["ecuinfo"] = () => sp.GetRequiredService<EcuInfoViewModel>(),
                 ["reports"] = () => sp.GetRequiredService<ReportsViewModel>(),
             };
 
