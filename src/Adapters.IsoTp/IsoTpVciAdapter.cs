@@ -7,7 +7,7 @@ namespace Adapters.IsoTp;
 /// <summary>
 /// <see cref="IVciAdapter"/> over a frame-level <see cref="ICanChannel"/> using ISO-TP.
 /// It reports transport outcomes only; the protocol layer interprets ECU replies.
-/// It also discovers OBD-II ECUs on 11-bit CAN (<see cref="IEcuDiscoveryAdapter"/>).
+/// It also discovers OBD-II ECUs (<see cref="IEcuDiscoveryAdapter"/>).
 /// </summary>
 public sealed class IsoTpVciAdapter : IVciAdapter, IEcuDiscoveryAdapter
 {
@@ -142,8 +142,9 @@ public sealed class IsoTpVciAdapter : IVciAdapter, IEcuDiscoveryAdapter
     }
 
     /// <summary>
-    /// Sends one functional OBD-II request (11-bit CAN) and lists the ECUs that answer. Nothing else may use
-    /// this adapter meanwhile; <c>VciConnectionManager</c> serialises the calls.
+    /// Sends one functional OBD-II request and lists the ECUs that answer. The identifier size (11 or 29 bit)
+    /// is the one the adapter was configured with. Nothing else may use this adapter meanwhile;
+    /// <c>VciConnectionManager</c> serialises the calls.
     /// </summary>
     public async Task<OperationResult<IReadOnlyList<DiscoveredEcu>>> DiscoverEcusAsync(
         TimeSpan listenWindow, CancellationToken ct)
@@ -155,7 +156,7 @@ public sealed class IsoTpVciAdapter : IVciAdapter, IEcuDiscoveryAdapter
                 OperationStatus.NotConnected, null, "No channel is open.", "NotConnected");
         }
 
-        var found = await new Obd2CanEcuDiscovery(channel, _time)
+        var found = await new Obd2CanEcuDiscovery(channel, _time, _options.IsExtendedId)
             .DiscoverAsync(listenWindow, ct)
             .ConfigureAwait(false);
         IReadOnlyList<DiscoveredEcu>? ecus = found.Value?

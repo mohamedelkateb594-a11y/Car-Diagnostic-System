@@ -2,7 +2,7 @@ using Contracts;
 
 namespace Adapters.IsoTp;
 
-/// <summary>Builds the shared discovery DTO from 11-bit CAN identifiers.</summary>
+/// <summary>Builds the shared discovery DTO from CAN identifiers (11 or 29 bit).</summary>
 public static class EcuDiscoveryMapping
 {
     /// <summary>

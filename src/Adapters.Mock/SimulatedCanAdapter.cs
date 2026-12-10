@@ -21,6 +21,9 @@ public static class SimulatedCanAdapter
     private const uint RequestId = 0x100;
     private const uint ResponseId = 0x200;
 
+    // Arbitrary 29-bit ECU address of the simulated ECU.
+    private const byte ExtendedEcuAddress = 0x10;
+
     /// <summary>The adapter id is the vehicle's adapter id followed by "-can".</summary>
     public static IsoTpVciAdapter Create(SimulatedVehicle vehicle, SimulatedUdsData? uds = null)
     {
@@ -47,10 +50,32 @@ public static class SimulatedCanAdapter
     {
         ArgumentNullException.ThrowIfNull(vehicle);
         const uint request = 0x7E0;
-        const uint response = request + Obd2CanIds.ResponseOffset;
+        return CreateObd2(
+            vehicle, "obd2-can", "OBD-II CAN", request, request + Obd2CanIds.ResponseOffset, extended: false);
+    }
+
+    /// <summary>
+    /// Like <see cref="CreateObd2(SimulatedVehicle)"/> with 29-bit identifiers. The adapter id is the
+    /// vehicle's adapter id followed by "-obd2-can29".
+    /// </summary>
+    public static IsoTpVciAdapter CreateObd2Extended(SimulatedVehicle vehicle)
+    {
+        ArgumentNullException.ThrowIfNull(vehicle);
+        return CreateObd2(
+            vehicle,
+            "obd2-can29",
+            "OBD-II CAN 29-bit",
+            Obd2CanIds.ExtendedRequest(ExtendedEcuAddress),
+            Obd2CanIds.ExtendedResponse(ExtendedEcuAddress),
+            extended: true);
+    }
+
+    private static IsoTpVciAdapter CreateObd2(
+        SimulatedVehicle vehicle, string suffix, string label, uint request, uint response, bool extended)
+    {
         var info = new AdapterInfo(
-            $"{vehicle.AdapterId}-obd2-can",
-            $"{vehicle.DisplayName} (OBD-II CAN)",
+            $"{vehicle.AdapterId}-{suffix}",
+            $"{vehicle.DisplayName} ({label})",
             "Simulated",
             "MockCAN",
             "sim-1.0",
@@ -58,7 +83,7 @@ public static class SimulatedCanAdapter
         return new IsoTpVciAdapter(
             info,
             () => new SimulatedCanEcu(request, response, bytes => Respond(vehicle, null, bytes)),
-            new IsoTpOptions(request, response, false) { PaddingByte = Obd2CanIds.PaddingByte },
+            new IsoTpOptions(request, response, extended) { PaddingByte = Obd2CanIds.PaddingByte },
             isSimulated: true);
     }
 

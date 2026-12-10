@@ -6,11 +6,13 @@ namespace Adapters.Mock;
 /// <summary>
 /// SIMULATED ECU behind an in-memory CAN channel. It speaks the ECU side of ISO-TP for one
 /// request at a time. It ignores the tester's block size and sends all remaining frames.
+/// A response identifier above 7FF makes it answer with 29-bit frames.
 /// </summary>
 public sealed class SimulatedCanEcu : ICanChannel
 {
     private readonly uint _requestId;
     private readonly uint _responseId;
+    private readonly bool _extended;
     private readonly Func<byte[], byte[]?> _responder;
     private readonly Channel<CanFrame> _outgoing = Channel.CreateUnbounded<CanFrame>();
     private readonly Queue<byte[]> _pending = new();
@@ -24,6 +26,7 @@ public sealed class SimulatedCanEcu : ICanChannel
         ArgumentNullException.ThrowIfNull(responder);
         _requestId = requestId;
         _responseId = responseId;
+        _extended = responseId > 0x7FF;
         _responder = responder;
     }
 
@@ -60,9 +63,18 @@ public sealed class SimulatedCanEcu : ICanChannel
     }
 
     // An ECU with an OBD-II response identifier also accepts functionally addressed single frames.
-    private bool IsObdFunctional(CanFrame frame) =>
-        frame is { Id: Obd2CanIds.FunctionalRequest, IsExtended: false, Data: [<= 0x07, ..] }
-        && _responseId is >= Obd2CanIds.FirstResponse and <= Obd2CanIds.LastResponse;
+    private bool IsObdFunctional(CanFrame frame)
+    {
+        if (frame.Data is not [<= 0x07, ..] || frame.IsExtended != _extended)
+        {
+            return false;
+        }
+
+        return _extended
+            ? frame.Id == Obd2CanIds.ExtendedFunctionalRequest && Obd2CanIds.IsExtendedResponse(_responseId)
+            : frame.Id == Obd2CanIds.FunctionalRequest
+                && _responseId is >= Obd2CanIds.FirstResponse and <= Obd2CanIds.LastResponse;
+    }
 
     private void Handle(byte[] data)
     {
@@ -136,5 +148,5 @@ public sealed class SimulatedCanEcu : ICanChannel
         }
     }
 
-    private void Enqueue(byte[] data) => _outgoing.Writer.TryWrite(new CanFrame(_responseId, false, data));
+    private void Enqueue(byte[] data) => _outgoing.Writer.TryWrite(new CanFrame(_responseId, _extended, data));
 }

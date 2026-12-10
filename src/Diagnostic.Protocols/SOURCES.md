@@ -1,6 +1,6 @@
 # Protocol definition sources and licences
 
-Consulted 2026-11-27, 2026-11-28 and 2026-11-30. Nothing here has been verified against the paid SAE/ISO standard texts or against real hardware.
+Consulted 2026-11-27, 2026-11-28, 2026-11-30 and 2026-12-11. Nothing here has been verified against real hardware. Only the 29-bit identifiers were checked against a standard text (an old edition, see below).
 
 | Items | Source | Licence |
 | --- | --- | --- |
@@ -15,6 +15,7 @@ Consulted 2026-11-27, 2026-11-28 and 2026-11-30. Nothing here has been verified 
 | Response code values, sub-function 0x02, DTC status bits and DTC bit layout | [udsoncan](https://pypi.org/project/udsoncan/) ([docs](https://udsoncan.readthedocs.io/)) by pylessard; no code copied | MIT |
 | Response code 0x78 (response pending): the client keeps waiting, bounded by an overall request timeout | [udsoncan client documentation](https://udsoncan.readthedocs.io/en/v1.17.1/udsoncan/client.html); no code copied | MIT |
 | 11-bit OBD-II identifiers (functional 7DF, physical 7E0 to 7E7, responses 7E8 to 7EF, response = request + 8) and padding byte CC (consulted 2026-11-30) | [Wikipedia: OBD-II PIDs](https://en.wikipedia.org/wiki/OBD-II_PIDs) | CC BY-SA 4.0 |
+| 29-bit OBD-II identifiers (functional 18DB33F1, physical request 18DAxxF1, response 18DAF1xx) (consulted 2026-12-11) | [ISO 15765-4:2005](https://law.resource.org/pub/us/cfr/ibr/inc/iso/iso.15765-4.2005.pdf), 6.3.2.3, public copy; newer editions exist and were not checked | ISO copyright; identifier values used as facts, no text copied |
 
 ## Attribution and licence review
 
@@ -33,7 +34,7 @@ Each is marked in code or listed here and must be confirmed with real hardware:
 - VIN response may carry a leading item count byte `01`.
 - DTC responses with an odd body length start with a count byte.
 - UDS `59 02` response layout: availability mask followed by 4-byte records.
-- ECU discovery: 11-bit identifiers only, and an ECU answers within the listen window chosen by the caller.
+- ECU discovery: an ECU answers within the listen window chosen by the caller, and the caller already knows whether the bus uses 11-bit or 29-bit identifiers (no automatic detection).
 - ISO-TP consecutive frame sequence starts at 1 and wraps to 0; reserved STmin values are treated as 127 ms.
 - Response pending: the final response must arrive within the request timeout; the timeout is not extended.
 - Meaning mapping of response codes to `OperationStatus`: 11/12 Unsupported, 7E/7F NotApplicable, all others Failed.
