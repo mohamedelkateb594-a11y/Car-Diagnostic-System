@@ -35,7 +35,7 @@ public sealed class SimulatedCanEcu : ICanChannel
             return Task.FromCanceled(ct);
         }
 
-        if (frame.Id == _requestId && frame.Data.Length > 0)
+        if ((frame.Id == _requestId || IsObdFunctional(frame)) && frame.Data.Length > 0)
         {
             Handle(frame.Data);
         }
@@ -58,6 +58,11 @@ public sealed class SimulatedCanEcu : ICanChannel
 
         return Task.CompletedTask;
     }
+
+    // An ECU with an OBD-II response identifier also accepts functionally addressed single frames.
+    private bool IsObdFunctional(CanFrame frame) =>
+        frame is { Id: Obd2CanIds.FunctionalRequest, IsExtended: false, Data: [<= 0x07, ..] }
+        && _responseId is >= Obd2CanIds.FirstResponse and <= Obd2CanIds.LastResponse;
 
     private void Handle(byte[] data)
     {
