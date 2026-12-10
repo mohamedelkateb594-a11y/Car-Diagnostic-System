@@ -58,13 +58,14 @@ public class EcuDiscovery29BitTests
         var found = await new Obd2CanEcuDiscovery(channel, extendedIds: true).DiscoverAsync(Window, None);
 
         Assert.Equal(OperationStatus.Success, found.Status);
+        Assert.NotNull(found.Value);
         Assert.Equal(
-            [
+            new[]
+            {
                 new Obd2CanEcuAddress(0x18DA10F1, 0x18DAF110) { IsExtendedId = true },
                 new Obd2CanEcuAddress(0x18DA18F1, 0x18DAF118) { IsExtendedId = true },
-            ],
+            },
             found.Value);
-        Assert.Equal(new CanFrame(0, false, []).Data, []);
         Assert.Equal(Obd2CanIds.ExtendedFunctionalRequest, channel.Sent?.Id);
         Assert.True(channel.Sent?.IsExtended);
     }

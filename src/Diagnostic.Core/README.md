@@ -50,7 +50,7 @@ IDiagnosticService described = new DtcDescribingDiagnosticService(diagnostics, J
 | Function | Level | Notes |
 | --- | --- | --- |
 | Discovery, connect, disconnect | Simulated | One connection and one session at a time |
-| OBD-II ECU discovery on 11-bit CAN | Simulated | `IDiagnosticService.DiscoverEcusAsync`; discovered ids are not yet accepted by reads |
+| OBD-II ECU discovery on 11-bit and 29-bit CAN | Simulated | `IDiagnosticService.DiscoverEcusAsync`, using the identifier size of the adapter's configuration; discovered ids are not yet accepted by reads |
 | VIN (service 09 PID 02) | Simulated | |
 | Stored and pending DTCs (services 03, 07) | Simulated | Descriptions only through `DtcDescribingDiagnosticService` |
 | Live data (service 01) | Simulated | PIDs listed in `Obd2PidCatalog`, only when the ECU reports support |
@@ -95,7 +95,7 @@ var status = await new MonitorStatusReader(mock.Connection).ReadAsync(cancellati
 
 ## Not supported
 
-Real VCI hardware, ECU addressing for reads, 29-bit ECU discovery, non-CAN protocols' multi-message responses, permanent DTCs, extending the timeout after response pending, UDS sessions and security access, Clear DTC, active tests, coding, programming.
+Real VCI hardware, ECU addressing for reads, automatic 11/29-bit detection, non-CAN protocols' multi-message responses, permanent DTCs, extending the timeout after response pending, UDS sessions and security access, Clear DTC, active tests, coding, programming.
 
 ## Temporary decisions (pending contract approval, PR #1)
 
