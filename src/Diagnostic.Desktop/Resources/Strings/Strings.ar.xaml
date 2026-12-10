@@ -14,6 +14,7 @@
     <sys:String x:Key="NavDtc">أكواد الأعطال (DTC)</sys:String>
     <sys:String x:Key="NavLiveData">البيانات الحية</sys:String>
     <sys:String x:Key="NavFreezeFrame">لقطة التجميد</sys:String>
+    <sys:String x:Key="NavEcuInfo">معلومات الوحدة (ECU)</sys:String>
     <sys:String x:Key="NavReports">التقارير</sys:String>
 
     <sys:String x:Key="PlaceholderNotImplemented">هذه الشاشة لم تُنفَّذ بعد.</sys:String>
@@ -95,6 +96,20 @@
     <sys:String x:Key="FreezeValue">القيمة</sys:String>
     <sys:String x:Key="FreezeUnit">الوحدة</sys:String>
     <sys:String x:Key="FreezeNone">لا توجد لقطة تجميد مخزّنة لهذا الطلب.</sys:String>
+
+    <sys:String x:Key="EcuInfoHint">تُقرأ حقول التعريف من الوحدة نفسها. الحقل الذي لا ترسله الوحدة يظهر بشرطة ولا تُوضع له قيمة افتراضية أبدًا.</sys:String>
+    <sys:String x:Key="EcuInfoRead">قراءة معلومات الوحدة</sys:String>
+    <sys:String x:Key="EcuInfoField">الحقل</sys:String>
+    <sys:String x:Key="EcuInfoValue">القيمة</sys:String>
+    <sys:String x:Key="EcuInfoStatus">الحالة</sys:String>
+    <sys:String x:Key="EcuInfoSource">طُلب بواسطة</sys:String>
+    <sys:String x:Key="EcuInfoDetails">التفاصيل</sys:String>
+    <sys:String x:Key="EcuField_PartNumber">رقم القطعة</sys:String>
+    <sys:String x:Key="EcuField_SoftwareVersion">إصدار البرنامج</sys:String>
+    <sys:String x:Key="EcuField_HardwareNumber">رقم العتاد</sys:String>
+    <sys:String x:Key="EcuField_Supplier">المورّد</sys:String>
+    <sys:String x:Key="EcuField_CalibrationId">معرّف المعايرة</sys:String>
+    <sys:String x:Key="EcuField_EcuName">اسم الوحدة</sys:String>
 
     <sys:String x:Key="OpStatus_Success">تمت العملية بنجاح.</sys:String>
     <sys:String x:Key="OpStatus_PartialSuccess">تمت العملية جزئيًا — قد تكون البيانات ناقصة (انظر التفاصيل).</sys:String>
