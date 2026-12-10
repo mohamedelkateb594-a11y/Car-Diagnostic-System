@@ -6,6 +6,7 @@ using Diagnostic.Desktop.ViewModels;
 using Diagnostic.Desktop.Views;
 using Diagnostic.Presentation;
 using Diagnostic.Presentation.Reports;
+using Diagnostic.Presentation.Vehicles;
 using Diagnostic.Presentation.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -26,6 +27,9 @@ public static class ServiceRegistration
         services.AddSingleton<IVciAdapter>(sp => sp.GetRequiredService<IDiagnosticBackend>().Adapter);
         services.AddSingleton<IDiagnosticService>(sp => sp.GetRequiredService<IDiagnosticBackend>().Diagnostics);
 
+        // Vehicle definition data (read-only). Creating it touches no file; App.OnStartup runs InitializeAsync.
+        services.AddSingleton(sp => VehicleCatalogFactory.CreateDefault(sp.GetService<ILogger<VehicleCatalog>>()));
+
         services.AddSingleton<AppSession>();
         services.AddSingleton<ThemeService>();
         services.AddSingleton(LocalizationService.Instance);
@@ -35,6 +39,7 @@ public static class ServiceRegistration
         // Singletons so a screen keeps its results while the user moves between screens.
         services.AddSingleton<DashboardViewModel>();
         services.AddSingleton<ConnectionViewModel>();
+        services.AddSingleton<VehicleCatalogViewModel>();
         services.AddSingleton<VehicleViewModel>();
         services.AddSingleton<ScanViewModel>();
         services.AddSingleton<DtcViewModel>();
