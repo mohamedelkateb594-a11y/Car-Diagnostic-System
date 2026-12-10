@@ -1,0 +1,81 @@
+<UserControl x:Class="Diagnostic.Desktop.Views.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:services="clr-namespace:Diagnostic.Desktop.Services">
+    <StackPanel>
+        <TextBlock Style="{StaticResource Text.Title}"
+                   Text="{Binding [NavDashboard], Source={x:Static services:LocalizationService.Instance}}" />
+
+        <Border Style="{StaticResource Badge.Border}"
+                Visibility="{Binding Session.IsSimulated, Converter={StaticResource BoolToVis}}">
+            <TextBlock Foreground="{DynamicResource Brush.Accent.Text}"
+                       Text="{Binding [SimulatedBadge], Source={x:Static services:LocalizationService.Instance}}" />
+        </Border>
+
+        <TextBlock Margin="0,12,0,0" TextWrapping="Wrap"
+                   Text="{Binding [NotConnectedHint], Source={x:Static services:LocalizationService.Instance}}">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Secondary}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Session.IsActive}" Value="False">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+
+        <Grid Margin="0,16,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="200" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <TextBlock Grid.Row="0" Style="{StaticResource Text.Secondary}" Margin="0,4"
+                       Text="{Binding [DashAdapter], Source={x:Static services:LocalizationService.Instance}}" />
+            <TextBlock Grid.Row="0" Grid.Column="1" Margin="0,4" Foreground="{DynamicResource Brush.Text.Primary}" Text="{Binding AdapterText}" />
+            <TextBlock Grid.Row="1" Style="{StaticResource Text.Secondary}" Margin="0,4"
+                       Text="{Binding [DashProtocols], Source={x:Static services:LocalizationService.Instance}}" />
+            <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,4" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Text.Primary}" Text="{Binding ProtocolsText}" />
+            <TextBlock Grid.Row="2" Style="{StaticResource Text.Secondary}" Margin="0,4"
+                       Text="{Binding [DashStarted], Source={x:Static services:LocalizationService.Instance}}" />
+            <TextBlock Grid.Row="2" Grid.Column="1" Margin="0,4" Foreground="{DynamicResource Brush.Text.Primary}" Text="{Binding StartedText}" />
+            <TextBlock Grid.Row="3" Style="{StaticResource Text.Secondary}" Margin="0,4"
+                       Text="{Binding [NavVehicle], Source={x:Static services:LocalizationService.Instance}}" />
+            <TextBlock Grid.Row="3" Grid.Column="1" Margin="0,4" Foreground="{DynamicResource Brush.Text.Primary}" Text="{Binding VehicleText}" />
+            <TextBlock Grid.Row="4" Style="{StaticResource Text.Secondary}" Margin="0,4"
+                       Text="{Binding [VehVin], Source={x:Static services:LocalizationService.Instance}}" />
+            <TextBlock Grid.Row="4" Grid.Column="1" Margin="0,4" Foreground="{DynamicResource Brush.Text.Primary}" Text="{Binding VinText}" />
+            <TextBlock Grid.Row="5" Style="{StaticResource Text.Secondary}" Margin="0,4"
+                       Text="{Binding [DashEcusResponded], Source={x:Static services:LocalizationService.Instance}}" />
+            <TextBlock Grid.Row="5" Grid.Column="1" Margin="0,4" Foreground="{DynamicResource Brush.Text.Primary}" Text="{Binding EcusRespondedText}" />
+            <TextBlock Grid.Row="6" Style="{StaticResource Text.Secondary}" Margin="0,4"
+                       Text="{Binding [DashDtcTotal], Source={x:Static services:LocalizationService.Instance}}" />
+            <TextBlock Grid.Row="6" Grid.Column="1" Margin="0,4" Foreground="{DynamicResource Brush.Text.Primary}" Text="{Binding DtcTotalText}" />
+        </Grid>
+
+        <TextBlock Margin="0,12,0,0" TextWrapping="Wrap"
+                   Text="{Binding [DashNoScan], Source={x:Static services:LocalizationService.Instance}}">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Secondary}">
+                    <Setter Property="Visibility" Value="Visible" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasScan}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+    </StackPanel>
+</UserControl>
