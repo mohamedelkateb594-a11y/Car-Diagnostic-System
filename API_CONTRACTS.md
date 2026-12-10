@@ -83,7 +83,7 @@ Rules:
 - Adapter discovery must not connect automatically without user intent.
 - Disconnection and cancellation must release resources safely.
 - Phase 1 payload level: `request` is a diagnostic service payload (service identifier and parameters) and `Data` is the service response payload. Neither contains CAN headers or ISO-TP control bytes; transport framing is the adapter's job.
-- Phase 1 addresses a single simulated ECU. ECU addressing, multiple responses and frame-level transport require a separate contract change.
+- The diagnostic methods address one generic ECU, `ecuId = "obd2"`. `IDiagnosticService.DiscoverEcusAsync` (added by PR #20, pending approval) lists the ECUs that answer a functional request, but the ids it returns are not yet accepted by the other methods (`DiscoveredEcu.IsReadable` is false). Addressing a discovered ECU, multiple responses per request and frame-level transport at the `IVciAdapter` boundary require a separate contract change.
 - Until `AdapterInfo` can express simulation, a simulated adapter includes `SIMULATED` in `DisplayName`.
 - The `SendAsync` status reflects only the connection, the transport and the reception of data. A negative ECU response that was received intact is `Success`, with the original bytes in `Data`. Transport success does not mean the diagnostic request succeeded.
 - The protocol layer interprets the ECU response. A rejected request is never reported as a successful diagnostic operation; it is reported as `Unsupported`, `NotApplicable` or `Failed` according to the meaning of the response.
@@ -244,9 +244,8 @@ A report should include:
 5. Update tests and all affected implementations in coordinated PRs.
 
 ## 11. Phase 1 scope
-- Developer A delivers tasks A-101 to A-105.
-- CAN, ISO-TP, UDS and freeze frame are deferred to later tasks.
-- Until freeze frame is implemented, `ReadFreezeFrameAsync` returns `Unsupported`.
+- Developer A delivered tasks A-101 to A-105. CAN, ISO-TP, read-only UDS (services 22 and 19/02), freeze frame, monitor status, ECU information and OBD-II ECU discovery on 11-bit CAN have since been added, simulated only. Nothing has been verified on a real VCI or vehicle.
+- Not yet implemented: 29-bit CAN addressing, addressing a discovered ECU from the other methods, UDS sessions and security access, Clear DTC, active tests, coding and programming.
 - Service identifiers, PIDs, decoding formulas and response-code meanings come only from sources whose terms of use have been verified. Record the source and license of each item.
 - Do not use SAE J1979, or any data with unclear rights or license, without verifying its terms of use.
 - Items without a verified source are clearly marked unavailable and are never invented.
