@@ -14,11 +14,13 @@ public sealed class VehicleViewModel : OperationScreenViewModel
     public VehicleViewModel(
         IDiagnosticService diagnostics,
         AppSession session,
-        ILogger<VehicleViewModel>? logger = null)
+        ILogger<VehicleViewModel>? logger = null,
+        VehicleCatalogViewModel? catalog = null)
         : base(logger)
     {
         _diagnostics = diagnostics ?? throw new ArgumentNullException(nameof(diagnostics));
         Session = session ?? throw new ArgumentNullException(nameof(session));
+        Catalog = catalog;
         ObserveSession(Session);
         Session.PropertyChanged += OnSessionChanged;
 
@@ -26,6 +28,12 @@ public sealed class VehicleViewModel : OperationScreenViewModel
     }
 
     public AppSession Session { get; }
+
+    /// <summary>
+    /// Vehicle selection and ECU definitions from the vehicle definition data. Null when the screen was created
+    /// without the data service (the identity read from the car works without it).
+    /// </summary>
+    public VehicleCatalogViewModel? Catalog { get; }
 
     public AsyncRelayCommand ReadCommand { get; }
 
