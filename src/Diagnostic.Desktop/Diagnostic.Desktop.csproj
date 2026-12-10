@@ -28,6 +28,19 @@
     <ProjectReference Include="..\Diagnostic.Presentation\Diagnostic.Presentation.csproj" />
     <!-- Referenced only by Composition/SimulatedBackend.cs, the single place that knows the engine. -->
     <ProjectReference Include="..\Adapters.Mock\Adapters.Mock.csproj" />
+    <!-- Vehicle definition data (Developer B). Used by Composition/VehicleCatalogFactory.cs for the start-up load. -->
+    <ProjectReference Include="..\VehicleData\VehicleData.csproj" />
+  </ItemGroup>
+
+  <!--
+    The definition file shipped next to the application. VehicleDataService.LoadOrSeed copies it to the per-user
+    writable location (LocalAppData) on first run only; it is never copied over an existing user file.
+    Source: the reviewed seed file kept by Developer B (not sample data); update it there, not here.
+  -->
+  <ItemGroup>
+    <Content Include="..\..\data\vehicle-definitions\sources\seed_data.json"
+             Link="vehicle-definitions.json"
+             CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
