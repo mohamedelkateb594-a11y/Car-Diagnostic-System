@@ -1,5 +1,6 @@
 using System.Text;
 using Adapters.Abstractions;
+using Adapters.IsoTp;
 using Contracts;
 using Diagnostic.Protocols;
 
@@ -20,7 +21,7 @@ public enum MockFault
 /// Deterministic simulated adapter working at service-payload level. It never touches hardware and
 /// every result has IsSimulated = true. Configure it before use; settings are not thread-safe.
 /// </summary>
-public sealed class MockVciAdapter : IVciAdapter
+public sealed class MockVciAdapter : IVciAdapter, IEcuDiscoveryAdapter
 {
     private readonly IReadOnlyList<SimulatedVehicle> _vehicles;
     private readonly TimeProvider _time;
@@ -145,6 +146,53 @@ public sealed class MockVciAdapter : IVciAdapter
                 return Success<byte[]>([0x00]);
             default:
                 return Success(ResponseOverride?.Invoke([.. request]) ?? BuildResponse(vehicle, request));
+        }
+    }
+
+    /// <summary>One SIMULATED ECU at the usual OBD-II 11-bit addresses. Injected faults apply here too.</summary>
+    public async Task<OperationResult<IReadOnlyList<DiscoveredEcu>>> DiscoverEcusAsync(
+        TimeSpan listenWindow, CancellationToken ct)
+    {
+        if (ct.IsCancellationRequested)
+        {
+            return Failure<IReadOnlyList<DiscoveredEcu>>(OperationStatus.Cancelled, "Cancelled", "Discovery cancelled.");
+        }
+
+        if (_connected is null)
+        {
+            return Failure<IReadOnlyList<DiscoveredEcu>>(
+                OperationStatus.NotConnected, "NotConnected", "No adapter is connected.");
+        }
+
+        switch (Fault)
+        {
+            case MockFault.Throw:
+                throw new InvalidOperationException("Simulated adapter exception.");
+            case MockFault.NoResponse:
+                try
+                {
+                    await Task.Delay(listenWindow, _time, ct);
+                }
+                catch (OperationCanceledException)
+                {
+                    return Failure<IReadOnlyList<DiscoveredEcu>>(
+                        OperationStatus.Cancelled, "Cancelled", "Discovery cancelled.");
+                }
+
+                return Failure<IReadOnlyList<DiscoveredEcu>>(
+                    OperationStatus.Timeout, "NoEcuResponse", "Simulated silence.");
+            case MockFault.TransportError:
+                return Failure<IReadOnlyList<DiscoveredEcu>>(
+                    OperationStatus.TransportError, "TransportError", "Simulated transport error.");
+            case MockFault.Disconnect:
+                _connected = null;
+                return Failure<IReadOnlyList<DiscoveredEcu>>(
+                    OperationStatus.TransportError, "ConnectionLost", "Simulated disconnection.");
+            case MockFault.MalformedResponse:
+                return Failure<IReadOnlyList<DiscoveredEcu>>(
+                    OperationStatus.InvalidResponse, "InvalidResponse", "Simulated malformed response.");
+            default:
+                return Success<IReadOnlyList<DiscoveredEcu>>([EcuDiscoveryMapping.FromCanAddress(0x7E0, 0x7E8, true)]);
         }
     }
 

@@ -71,6 +71,46 @@ public sealed class VciConnectionManager : IAsyncDisposable
             },
             ct);
 
+    /// <summary>
+    /// Asks the adapter for the ECUs that answer discovery. The adapter is used exclusively meanwhile, so no
+    /// other request reads the channel while discovery listens. An adapter without
+    /// <see cref="IEcuDiscoveryAdapter"/> gives Unsupported with the code DiscoveryNotSupported.
+    /// </summary>
+    internal Task<OperationResult<IReadOnlyList<DiscoveredEcu>>> DiscoverEcusAsync(
+        long generation, CancellationToken ct) =>
+        RunExclusiveAsync(
+            async token =>
+            {
+                if (!IsConnected || generation != Generation)
+                {
+                    return Results.Fail<IReadOnlyList<DiscoveredEcu>>(
+                        OperationStatus.NotConnected,
+                        "NotConnected",
+                        "The adapter connection for this session is no longer open.",
+                        Time,
+                        _simulated);
+                }
+
+                if (_adapter is not IEcuDiscoveryAdapter discovery)
+                {
+                    return Results.Fail<IReadOnlyList<DiscoveredEcu>>(
+                        OperationStatus.Unsupported,
+                        "DiscoveryNotSupported",
+                        "The connected adapter cannot discover ECUs.",
+                        Time,
+                        _simulated);
+                }
+
+                var window = _options.EcuDiscoveryWindow;
+                return await AdapterGuard.ExecuteAsync(
+                    t => discovery.DiscoverEcusAsync(window, t),
+                    window + _options.RequestTimeout + _options.AdapterGracePeriod,
+                    Time,
+                    _simulated,
+                    token).ConfigureAwait(false);
+            },
+            ct);
+
     public async ValueTask DisposeAsync()
     {
         _connected = null;
