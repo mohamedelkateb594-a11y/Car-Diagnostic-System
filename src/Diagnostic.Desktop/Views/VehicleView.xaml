@@ -213,13 +213,16 @@
                 </DataGrid.Columns>
             </DataGrid>
 
-            <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,8,0,0" TextWrapping="Wrap">
-                <Run Text="{Binding [CatDataVersion], Source={x:Static services:LocalizationService.Instance}, Mode=OneWay}" />
-                <Run Text="{Binding DataVersionText, Mode=OneWay}" />
-                <LineBreak />
-                <Run Text="{Binding [CatFile], Source={x:Static services:LocalizationService.Instance}, Mode=OneWay}" />
-                <Run Text="{Binding DefinitionFileText, Mode=OneWay}" />
-            </TextBlock>
+            <DockPanel Margin="0,8,0,0">
+                <TextBlock DockPanel.Dock="Left" Margin="0,0,8,0" Style="{StaticResource Text.Secondary}"
+                           Text="{Binding [CatDataVersion], Source={x:Static services:LocalizationService.Instance}}" />
+                <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding DataVersionText}" />
+            </DockPanel>
+            <DockPanel Margin="0,2,0,0">
+                <TextBlock DockPanel.Dock="Left" Margin="0,0,8,0" Style="{StaticResource Text.Secondary}"
+                           Text="{Binding [CatFile], Source={x:Static services:LocalizationService.Instance}}" />
+                <TextBlock Style="{StaticResource Text.Secondary}" TextWrapping="Wrap" Text="{Binding DefinitionFileText}" />
+            </DockPanel>
         </StackPanel>
     </StackPanel>
 </UserControl>
