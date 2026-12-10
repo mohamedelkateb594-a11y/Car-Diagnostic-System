@@ -83,5 +83,143 @@
             </TextBlock.Text>
         </TextBlock>
         <TextBlock Style="{StaticResource Text.Secondary}" TextWrapping="Wrap" Text="{Binding StatusDetail}" />
+
+        <!-- Vehicle definition data: choose a vehicle and see its ECU definitions. Read-only; not read from the car. -->
+        <StackPanel Margin="0,28,0,0" DataContext="{Binding Catalog}">
+            <TextBlock FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text.Primary}"
+                       Text="{Binding [CatTitle], Source={x:Static services:LocalizationService.Instance}}" />
+            <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,4,0,0" TextWrapping="Wrap"
+                       Text="{Binding [CatDisclaimer], Source={x:Static services:LocalizationService.Instance}}" />
+
+            <ProgressBar Height="4" Margin="0,12,0,0" IsIndeterminate="{Binding IsLoading}" />
+            <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,8,0,0" TextWrapping="Wrap">
+                <TextBlock.Text>
+                    <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                        <Binding Path="StatusKey" />
+                        <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                    </MultiBinding>
+                </TextBlock.Text>
+            </TextBlock>
+            <TextBlock Style="{StaticResource Text.Secondary}" TextWrapping="Wrap" Text="{Binding StatusDetail}" />
+
+            <Button HorizontalAlignment="Left" Margin="0,8,0,0" Command="{Binding RetryCommand}"
+                    Content="{Binding [CatRetry], Source={x:Static services:LocalizationService.Instance}}">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource Button.Default}">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsUnavailable}" Value="True">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+
+            <Border Style="{StaticResource Badge.Border}"
+                    Visibility="{Binding ShowSampleWarning, Converter={StaticResource BoolToVis}}">
+                <TextBlock Foreground="{DynamicResource Brush.Accent.Text}" TextWrapping="Wrap"
+                           Text="{Binding [CatSampleWarning], Source={x:Static services:LocalizationService.Instance}}" />
+            </Border>
+
+            <Grid Margin="0,12,0,0" IsEnabled="{Binding IsLoaded}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="160" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0" Style="{StaticResource Text.Secondary}" Margin="0,4" VerticalAlignment="Center"
+                           Text="{Binding [VehMake], Source={x:Static services:LocalizationService.Instance}}" />
+                <ComboBox Grid.Row="0" Grid.Column="1" Margin="0,4" MaxWidth="360" HorizontalAlignment="Left" MinWidth="240"
+                          ItemsSource="{Binding Makes}" SelectedItem="{Binding SelectedMake}" />
+                <TextBlock Grid.Row="1" Style="{StaticResource Text.Secondary}" Margin="0,4" VerticalAlignment="Center"
+                           Text="{Binding [VehModel], Source={x:Static services:LocalizationService.Instance}}" />
+                <ComboBox Grid.Row="1" Grid.Column="1" Margin="0,4" MaxWidth="360" HorizontalAlignment="Left" MinWidth="240"
+                          ItemsSource="{Binding Models}" SelectedItem="{Binding SelectedModel}" />
+                <TextBlock Grid.Row="2" Style="{StaticResource Text.Secondary}" Margin="0,4" VerticalAlignment="Center"
+                           Text="{Binding [CatVariant], Source={x:Static services:LocalizationService.Instance}}" />
+                <ComboBox Grid.Row="2" Grid.Column="1" Margin="0,4" MaxWidth="360" HorizontalAlignment="Left" MinWidth="240"
+                          ItemsSource="{Binding Variants}" SelectedItem="{Binding SelectedVariant}"
+                          DisplayMemberPath="Label" />
+
+                <TextBlock Grid.Row="3" Style="{StaticResource Text.Secondary}" Margin="0,4"
+                           Text="{Binding [VehYear], Source={x:Static services:LocalizationService.Instance}}" />
+                <TextBlock Grid.Row="3" Grid.Column="1" Margin="0,4" Foreground="{DynamicResource Brush.Text.Primary}"
+                           Text="{Binding SelectedYearsText}" />
+                <TextBlock Grid.Row="4" Style="{StaticResource Text.Secondary}" Margin="0,4"
+                           Text="{Binding [CatSource], Source={x:Static services:LocalizationService.Instance}}" />
+                <TextBlock Grid.Row="4" Grid.Column="1" Margin="0,4" Foreground="{DynamicResource Brush.Text.Primary}"
+                           Text="{Binding SelectedSourceText}" />
+                <TextBlock Grid.Row="5" Style="{StaticResource Text.Secondary}" Margin="0,4"
+                           Text="{Binding [CatVerification], Source={x:Static services:LocalizationService.Instance}}" />
+                <TextBlock Grid.Row="5" Grid.Column="1" Margin="0,4" Foreground="{DynamicResource Brush.Text.Primary}">
+                    <TextBlock.Text>
+                        <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                            <Binding Path="SelectedVerificationKey" />
+                            <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                        </MultiBinding>
+                    </TextBlock.Text>
+                </TextBlock>
+            </Grid>
+
+            <TextBlock Margin="0,16,0,0" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text.Primary}"
+                       Text="{Binding [CatEcuTitle], Source={x:Static services:LocalizationService.Instance}}" />
+            <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,4,0,0" TextWrapping="Wrap">
+                <TextBlock.Text>
+                    <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                        <Binding Path="EcusStatusKey" />
+                        <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                    </MultiBinding>
+                </TextBlock.Text>
+            </TextBlock>
+            <TextBlock Style="{StaticResource Text.Secondary}" TextWrapping="Wrap" Text="{Binding EcusDetail}" />
+
+            <DataGrid Style="{StaticResource Data.Grid}" Margin="0,8,0,0" MaxHeight="260"
+                      ItemsSource="{Binding Ecus}">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Binding="{Binding Name}" Width="2*"
+                                        Header="{Binding [CatEcuName], Source={x:Static services:LocalizationService.Instance}}" />
+                    <DataGridTextColumn Binding="{Binding ProtocolText}" Width="*"
+                                        Header="{Binding [CatEcuProtocol], Source={x:Static services:LocalizationService.Instance}}" />
+                    <DataGridTextColumn Binding="{Binding RequestIdText}" Width="90"
+                                        Header="{Binding [CatEcuRequest], Source={x:Static services:LocalizationService.Instance}}" />
+                    <DataGridTextColumn Binding="{Binding ResponseIdText}" Width="90"
+                                        Header="{Binding [CatEcuResponse], Source={x:Static services:LocalizationService.Instance}}" />
+                    <DataGridTextColumn Binding="{Binding ServicesText}" Width="2*"
+                                        Header="{Binding [CatEcuServices], Source={x:Static services:LocalizationService.Instance}}" />
+                    <DataGridTemplateColumn Width="*"
+                                            Header="{Binding [CatEcuApplicability], Source={x:Static services:LocalizationService.Instance}}">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Margin="6,2">
+                                    <TextBlock.Text>
+                                        <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                                            <Binding Path="ApplicabilityKey" />
+                                            <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                                        </MultiBinding>
+                                    </TextBlock.Text>
+                                </TextBlock>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,8,0,0" TextWrapping="Wrap">
+                <Run Text="{Binding [CatDataVersion], Source={x:Static services:LocalizationService.Instance}, Mode=OneWay}" />
+                <Run Text="{Binding DataVersionText, Mode=OneWay}" />
+                <LineBreak />
+                <Run Text="{Binding [CatFile], Source={x:Static services:LocalizationService.Instance}, Mode=OneWay}" />
+                <Run Text="{Binding DefinitionFileText, Mode=OneWay}" />
+            </TextBlock>
+        </StackPanel>
     </StackPanel>
 </UserControl>
