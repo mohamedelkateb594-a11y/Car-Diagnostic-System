@@ -3,6 +3,7 @@ using Diagnostic.Desktop.Composition;
 using Diagnostic.Desktop.Services;
 using Diagnostic.Desktop.ViewModels;
 using Diagnostic.Desktop.Views;
+using Diagnostic.Presentation.Vehicles;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -36,12 +37,29 @@ public partial class App : Application
         services.GetRequiredService<ThemeService>().Apply(ThemeService.DetectSystemTheme());
         services.GetRequiredService<LocalizationService>().Apply(LocalizationService.DetectSystemLanguage());
 
+        // Vehicle definition data: seed on first run, then load. Runs in the background so the window opens at once;
+        // the Vehicle screen shows "loading", "ready" or the error until it finishes.
+        _ = StartVehicleDataAsync(services);
+
         var window = services.GetRequiredService<MainWindow>();
         window.DataContext = services.GetRequiredService<MainViewModel>();
         window.Show();
 
         services.GetService<ILogger<App>>()?.LogInformation(
             "Started. Engine: {Backend}", services.GetRequiredService<IDiagnosticBackend>().DisplayName);
+    }
+
+    private static async Task StartVehicleDataAsync(IServiceProvider services)
+    {
+        try
+        {
+            // InitializeAsync reports bad data through the catalog status; this catch is only for the unexpected.
+            await services.GetRequiredService<VehicleCatalog>().InitializeAsync();
+        }
+        catch (Exception ex)
+        {
+            services.GetService<ILogger<App>>()?.LogError(ex, "Vehicle definition start-up failed.");
+        }
     }
 
     protected override void OnExit(ExitEventArgs e)
