@@ -18,9 +18,6 @@ public interface IDiagnosticService
         Guid sessionId, string ecuId, IReadOnlyList<string> parameterIds,
         CancellationToken ct);
 
-    Task<OperationResult<FreezeFrameRecord?>> ReadFreezeFrameAsync(
-        Guid sessionId, string ecuId, string? dtcCode, CancellationToken ct);
-
     /// <summary>
     /// Lists the ECUs that answer one read-only functional request on the connected adapter. An
     /// implementation that does not provide this method returns Unsupported. The ids it returns are not
@@ -35,4 +32,7 @@ public interface IDiagnosticService
             "NotImplemented",
             DateTimeOffset.UtcNow,
             false));
+
+    Task<OperationResult<FreezeFrameRecord?>> ReadFreezeFrameAsync(
+        Guid sessionId, string ecuId, string? dtcCode, CancellationToken ct);
 }
