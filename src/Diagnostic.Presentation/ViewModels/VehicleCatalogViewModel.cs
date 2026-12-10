@@ -239,8 +239,9 @@ public sealed class VehicleCatalogViewModel : ObservableObject
         }
 
         _all = variants;
-        SetSelectedVariantQuietly();
-        ResetSelection();
+        SelectedVariant = null;
+        SelectedModel = null;
+        SelectedMake = null;
         RebuildMakes();
 
         OnPropertyChanged(nameof(IsLoaded));
@@ -253,13 +254,6 @@ public sealed class VehicleCatalogViewModel : ObservableObject
     }
 
     private void OnCatalogStatusChanged(object? sender, EventArgs e) => PendingRefresh = RefreshAsync();
-
-    private void ResetSelection()
-    {
-        SelectedMake = null;
-    }
-
-    private void SetSelectedVariantQuietly() => SelectedVariant = null;
 
     private void RebuildMakes()
     {
@@ -358,26 +352,34 @@ public sealed class VehicleCatalogViewModel : ObservableObject
         }
     }
 
-    private static CatalogVariantItem ToItem(VehicleVariantInfo v)
+    private static string YearsText(int? first, int? last)
     {
-        var years = v.YearFrom switch
+        if (first is null)
         {
-            null => Missing,
-            { } from when v.YearTo is { } to && to != from => from.ToString(CultureInfo.InvariantCulture) + "–" + to.ToString(CultureInfo.InvariantCulture),
-            { } from when v.YearTo is null => from.ToString(CultureInfo.InvariantCulture) + "+",
-            { } from => from.ToString(CultureInfo.InvariantCulture),
-        };
+            return Missing;
+        }
 
-        return new CatalogVariantItem(
-            v.DefinitionId,
-            v.Make,
-            v.Model,
-            years,
-            Text(v.Engine),
-            Text(v.Market),
-            Text(v.SourceId),
-            "CatVerification_" + v.Verification);
+        var start = first.Value.ToString(CultureInfo.InvariantCulture);
+        if (last is null)
+        {
+            // No end year in the data means the variant is still listed as in production.
+            return start + "+";
+        }
+
+        return last.Value == first.Value
+            ? start
+            : start + "–" + last.Value.ToString(CultureInfo.InvariantCulture);
     }
+
+    private static CatalogVariantItem ToItem(VehicleVariantInfo v) => new(
+        v.DefinitionId,
+        v.Make,
+        v.Model,
+        YearsText(v.YearFrom, v.YearTo),
+        Text(v.Engine),
+        Text(v.Market),
+        Text(v.SourceId),
+        "CatVerification_" + v.Verification);
 
     private static CatalogEcuItem ToItem(VdEcu e) => new(
         e.EcuDefinitionId,
