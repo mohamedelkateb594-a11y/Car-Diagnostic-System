@@ -3,9 +3,11 @@ using VehicleData;
 
 namespace VehicleData.Tests;
 
-/// <summary>Service tests use invented minimal files (meta + sources only); no real vehicle is involved.</summary>
+/// <summary>Service tests use invented minimal files (meta + sources only) and the real bundled seed; no vehicle is involved.</summary>
 public sealed class VehicleDataServiceTests : IDisposable
 {
+    private static readonly CancellationToken Ct = CancellationToken.None;
+
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "vd-service-" + Guid.NewGuid().ToString("N"));
 
     public VehicleDataServiceTests() => Directory.CreateDirectory(_dir);
@@ -34,6 +36,19 @@ public sealed class VehicleDataServiceTests : IDisposable
         var path = Path.Combine(_dir, name);
         File.WriteAllText(path, content);
         return path;
+    }
+
+    private static string RealSeedPath()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            var candidate = Path.Combine(dir.FullName, "data", "vehicle-definitions", "sources", "seed_data.json");
+            if (File.Exists(candidate)) return candidate;
+            dir = dir.Parent;
+        }
+
+        throw new FileNotFoundException("seed_data.json not found above " + AppContext.BaseDirectory);
     }
 
     [Fact]
@@ -103,5 +118,70 @@ public sealed class VehicleDataServiceTests : IDisposable
 
         Assert.EndsWith(DefinitionDataLocator.DefaultFileName, service.DefinitionFilePath);
         Assert.StartsWith(Path.GetFullPath(VehicleDataService.DefaultDataDirectory()), service.DefinitionFilePath);
+    }
+
+    [Fact]
+    public void LoadOrSeed_copies_the_seed_on_first_run_and_never_overwrites_a_user_file()
+    {
+        var seed = Write("seed.json", Json(1));
+        var target = Path.Combine(_dir, "user", "vehicle-definitions.json");
+        var service = new VehicleDataService(target);
+
+        var first = service.LoadOrSeed(seed);
+
+        Assert.Equal(OperationStatus.Success, first.Status);
+        Assert.True(File.Exists(target));
+        Assert.True(File.Exists(seed));
+        Assert.Equal(1, service.Definitions!.DataVersion);
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(target)!, "*.tmp"));
+
+        File.WriteAllText(target, Json(5));
+        var second = new VehicleDataService(target).LoadOrSeed(seed);
+
+        Assert.Equal(OperationStatus.Success, second.Status);
+        Assert.Equal(5, VehicleDefinitionLoader.LoadFile(target).DataVersion);
+    }
+
+    [Fact]
+    public void LoadOrSeed_does_not_replace_a_damaged_user_file()
+    {
+        var seed = Write("seed.json", Json(1));
+        var target = Write("vehicle-definitions.json", "damaged");
+        var service = new VehicleDataService(target);
+
+        var r = service.LoadOrSeed(seed);
+
+        Assert.Equal("DB_UNREADABLE", r.ErrorCode);
+        Assert.Equal("damaged", File.ReadAllText(target));
+        Assert.Null(service.Reader);
+    }
+
+    [Fact]
+    public void LoadOrSeed_reports_a_missing_or_invalid_seed_and_creates_no_user_file()
+    {
+        var target = Path.Combine(_dir, "user", "vehicle-definitions.json");
+        var service = new VehicleDataService(target);
+
+        var missing = service.LoadOrSeed(Path.Combine(_dir, "no-seed.json"));
+        var invalid = service.LoadOrSeed(Write("bad-seed.json", "not json"));
+
+        Assert.Equal("DB_SEED_NOT_FOUND", missing.ErrorCode);
+        Assert.Equal("DB_SEED_INVALID", invalid.ErrorCode);
+        Assert.False(File.Exists(target));
+        Assert.Null(service.Reader);
+    }
+
+    [Fact]
+    public async Task Real_bundled_seed_is_seeded_and_answers_a_search_through_the_service()
+    {
+        var target = Path.Combine(_dir, "user", "vehicle-definitions.json");
+        var service = new VehicleDataService(target);
+
+        var r = service.LoadOrSeed(RealSeedPath());
+
+        Assert.Equal(OperationStatus.Success, r.Status);
+        Assert.False(service.Definitions!.ContainsSampleData);
+        var found = await service.Reader!.SearchAsync("toyota", "corolla", 2021, "2zr-fxe", Ct);
+        Assert.Single(found);
     }
 }
