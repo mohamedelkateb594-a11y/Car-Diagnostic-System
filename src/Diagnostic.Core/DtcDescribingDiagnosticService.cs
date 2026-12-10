@@ -87,6 +87,9 @@ public sealed class DtcDescribingDiagnosticService : IDiagnosticService
         Guid sessionId, string ecuId, string? dtcCode, CancellationToken ct) =>
         _inner.ReadFreezeFrameAsync(sessionId, ecuId, dtcCode, ct);
 
+    public Task<OperationResult<EcuInfo>> ReadEcuInfoAsync(Guid sessionId, string ecuId, CancellationToken ct) =>
+        _inner.ReadEcuInfoAsync(sessionId, ecuId, ct);
+
     private static OperationResult<T> Cancelled<T>(OperationResult<T> result) =>
         result with
         {

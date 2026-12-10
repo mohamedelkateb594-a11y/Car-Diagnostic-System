@@ -1,0 +1,59 @@
+name: VehicleData CI
+
+# Developer B's own workflow (separate file; does not touch ci.yml / desktop-ci.yml).
+# To activate: copy this file to .github/workflows/vehicle-data-ci.yml (a push with the "workflow"
+# permission is required; the automation that prepared this file did not have it).
+# Runs the Python data-import tests, builds the real definitions database from the reviewed sources,
+# then runs the C# VehicleData tests against that database (real-DB tests are skipped without VEHICLE_DEFS_DB).
+
+on:
+  push:
+    branches: [main, dev-b/**]
+    paths:
+      - "tools/data-import/**"
+      - "data/vehicle-definitions/**"
+      - "src/VehicleData/**"
+      - "tests/VehicleData.Tests/**"
+      - ".github/workflows/vehicle-data-ci.yml"
+  pull_request:
+    paths:
+      - "tools/data-import/**"
+      - "data/vehicle-definitions/**"
+      - "src/VehicleData/**"
+      - "tests/VehicleData.Tests/**"
+      - ".github/workflows/vehicle-data-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  vehicle-data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Python data-import tests
+        working-directory: tools/data-import
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Build definitions database from reviewed sources
+        working-directory: tools/data-import
+        run: |
+          python3 -m vehicle_db init --db "$RUNNER_TEMP/vehicle-definitions.db"
+          python3 -m vehicle_db info --db "$RUNNER_TEMP/vehicle-definitions.db"
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build VehicleData
+        run: dotnet build tests/VehicleData.Tests/VehicleData.Tests.csproj --configuration Release -warnaserror
+
+      - name: Test VehicleData (including real-database integration tests)
+        env:
+          VEHICLE_DEFS_DB: ${{ runner.temp }}/vehicle-definitions.db
+        run: dotnet test tests/VehicleData.Tests/VehicleData.Tests.csproj --configuration Release --no-build --logger "console;verbosity=normal"

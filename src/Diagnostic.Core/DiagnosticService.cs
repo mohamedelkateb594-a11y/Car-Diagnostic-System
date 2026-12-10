@@ -423,6 +423,30 @@ public sealed class DiagnosticService : IDiagnosticService
                 session, OperationStatus.PartialSuccess, snapshot, string.Join("; ", omitted), firstErrorCode);
     }
 
+    /// <summary>
+    /// Reads identification fields with the read-only services 22 and 09. A value is returned only when the
+    /// ECU sent it; every other field says why it has none.
+    /// </summary>
+    public async Task<OperationResult<EcuInfo>> ReadEcuInfoAsync(
+        Guid sessionId, string ecuId, CancellationToken ct)
+    {
+        if (!TryGetSession<EcuInfo>(sessionId, ct, out var session, out var failure))
+        {
+            return failure;
+        }
+
+        if (ecuId != Obd2EcuId)
+        {
+            return UnknownEcu<EcuInfo>(session);
+        }
+
+        var reader = new EcuInfoReader(
+            (request, token) => _connection.SendAsync(request, session.Generation, token),
+            MaxUnansweredRequests);
+        var outcome = await reader.ReadAsync(ecuId, ct).ConfigureAwait(false);
+        return Result(session, outcome.Status, outcome.Info, outcome.Message, outcome.ErrorCode);
+    }
+
     private static bool IsAbort(OperationStatus status) =>
         status is OperationStatus.Cancelled or OperationStatus.NotConnected;
 

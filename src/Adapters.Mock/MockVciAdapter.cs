@@ -213,9 +213,44 @@ public sealed class MockVciAdapter : IVciAdapter, IEcuDiscoveryAdapter
             0x07 when request.Length == 1 && vehicle.PendingDtcs is not null => Dtcs(0x47, vehicle.PendingDtcs),
             0x09 when request.Length == 2 && request[1] == 0x02 && vehicle.Vin is not null =>
                 [0x49, 0x02, 0x01, .. Encoding.ASCII.GetBytes(vehicle.Vin)],
+            0x09 when request.Length == 2 && vehicle.VehicleInfo is not null =>
+                VehicleInformation(vehicle, vehicle.VehicleInfo, request[1]),
             0x09 => Negative(service, 0x12),
+            0x22 when request.Length == 3 && vehicle.DataIdentifiers is not null =>
+                DataByIdentifier(vehicle.DataIdentifiers, request),
             _ => Negative(service, 0x11),
         };
+    }
+
+    private static byte[] VehicleInformation(
+        SimulatedVehicle vehicle, IReadOnlyDictionary<byte, byte[]> items, byte type)
+    {
+        if (type == 0x00)
+        {
+            List<byte> offered = [.. items.Keys];
+            if (vehicle.Vin is not null)
+            {
+                offered.Add(0x02);
+            }
+
+            uint bits = 0;
+            foreach (var supported in offered.Where(t => t is >= 1 and <= 32))
+            {
+                bits |= 1u << (32 - supported);
+            }
+
+            return [0x49, type, (byte)(bits >> 24), (byte)(bits >> 16), (byte)(bits >> 8), (byte)bits];
+        }
+
+        return items.TryGetValue(type, out var data) ? [0x49, type, .. data] : Negative(0x09, 0x12);
+    }
+
+    private static byte[] DataByIdentifier(IReadOnlyDictionary<ushort, byte[]> identifiers, byte[] request)
+    {
+        var identifier = (ushort)((request[1] << 8) | request[2]);
+        return identifiers.TryGetValue(identifier, out var data)
+            ? [0x62, request[1], request[2], .. data]
+            : Negative(0x22, 0x31);
     }
 
     private static byte[] CurrentData(SimulatedVehicle vehicle, byte pid)

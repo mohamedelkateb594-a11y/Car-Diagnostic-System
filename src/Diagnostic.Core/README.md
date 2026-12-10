@@ -55,10 +55,33 @@ IDiagnosticService described = new DtcDescribingDiagnosticService(diagnostics, J
 | Stored and pending DTCs (services 03, 07) | Simulated | Descriptions only through `DtcDescribingDiagnosticService` |
 | Live data (service 01) | Simulated | PIDs listed in `Obd2PidCatalog`, only when the ECU reports support |
 | Freeze frame (service 02) | Simulated | Frame 0 only, same PID catalog |
-| UDS 0x22 and 0x19/02 | Simulated | Through `UdsReader`; not part of `IDiagnosticService` |
+| UDS 0x22 and 0x19/02 | Simulated | Raw reads through `UdsReader`; `ReadEcuInfoAsync` uses 0x22 |
+| ECU information (UDS 0x22, service 09 PIDs 04 and 0A) | Simulated | `ReadEcuInfoAsync`; one status per field |
 | CAN / ISO-TP | Simulated | `IsoTpVciAdapter` over `ICanChannel` |
 | Response pending (0x78) | Simulated | CAN / ISO-TP path only; the final response must arrive within `DiagnosticOptions.RequestTimeout` |
 | Check engine light and readiness monitors (service 01 PID 01) | Simulated | Through `MonitorStatusReader`; not part of `IDiagnosticService` |
+
+## ECU information
+
+```csharp
+var info = await diagnostics.ReadEcuInfoAsync(sessionId, "obd2", cancellationToken);
+```
+
+| `EcuInfoField` | Requested with | Simulated sedan | Simulated limited vehicle |
+| --- | --- | --- | --- |
+| `PartNumber` | UDS `22 F187` | Value | Unsupported |
+| `SoftwareVersion` | UDS `22 F189` | Value | Unsupported |
+| `HardwareNumber` | UDS `22 F191` | Value | Unsupported |
+| `Supplier` | UDS `22 F18A` | Value | Unsupported |
+| `CalibrationId` | service `09 04` | Value | Value |
+| `EcuName` | service `09 0A` | Value | Unsupported |
+
+- Show each entry by its own `Status`. Show `Value` only when it is not null; never replace a missing value with a default.
+- An ECU that only implements OBD-II cannot give a part number, software version, hardware number or supplier. Those need UDS service 22, and each identifier is optional.
+- `PartialSuccess` on an entry means that data arrived but is not readable text; `RawValue` holds it in hex.
+- `Data` is null only when no read was possible. Otherwise it is present even when the overall status is a failure.
+- A silent ECU costs at most four request timeouts.
+- The overall status rules are in `API_CONTRACTS.md`, section 4.
 
 ## Monitor status
 
