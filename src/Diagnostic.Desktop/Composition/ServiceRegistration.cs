@@ -9,13 +9,19 @@ using Diagnostic.Presentation.Reports;
 using Diagnostic.Presentation.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using VehicleData;
 
 namespace Diagnostic.Desktop.Composition;
 
 public static class ServiceRegistration
 {
     /// <summary>Registers everything the desktop app needs. Used by App and by the composition test.</summary>
-    public static IServiceCollection AddDesktopServices(this IServiceCollection services)
+    /// <param name="vehicleDataFilePath">Null = the per-user definition file. Tests pass a temp file.</param>
+    /// <param name="vehicleDataSeedPath">Null = the seed file shipped next to the executable.</param>
+    public static IServiceCollection AddDesktopServices(
+        this IServiceCollection services,
+        string? vehicleDataFilePath = null,
+        string? vehicleDataSeedPath = null)
     {
         services.AddLogging(builder => builder
             .AddDebug()
@@ -25,6 +31,11 @@ public static class ServiceRegistration
         services.AddSingleton<IDiagnosticBackend, SimulatedBackend>();
         services.AddSingleton<IVciAdapter>(sp => sp.GetRequiredService<IDiagnosticBackend>().Adapter);
         services.AddSingleton<IDiagnosticService>(sp => sp.GetRequiredService<IDiagnosticBackend>().Diagnostics);
+
+        // One shared VehicleDataService, loaded when first resolved (App resolves it at start-up).
+        services.AddSingleton(_ => VehicleDataStartup.Load(vehicleDataFilePath, vehicleDataSeedPath));
+        services.AddSingleton<VehicleDataService>(sp => sp.GetRequiredService<VehicleDataStartupResult>().Service);
+        services.AddSingleton<VehicleDataLoadStatus>(sp => sp.GetRequiredService<VehicleDataStartupResult>().Status);
 
         services.AddSingleton<AppSession>();
         services.AddSingleton<ThemeService>();
