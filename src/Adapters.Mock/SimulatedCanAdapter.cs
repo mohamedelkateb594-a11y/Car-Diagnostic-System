@@ -39,6 +39,29 @@ public static class SimulatedCanAdapter
             isSimulated: true);
     }
 
+    /// <summary>
+    /// Like <see cref="Create"/> but with the OBD-II 11-bit identifiers, so that ECU discovery finds the
+    /// simulated ECU. The adapter id is the vehicle's adapter id followed by "-obd2-can".
+    /// </summary>
+    public static IsoTpVciAdapter CreateObd2(SimulatedVehicle vehicle)
+    {
+        ArgumentNullException.ThrowIfNull(vehicle);
+        const uint request = 0x7E0;
+        const uint response = request + Obd2CanIds.ResponseOffset;
+        var info = new AdapterInfo(
+            $"{vehicle.AdapterId}-obd2-can",
+            $"{vehicle.DisplayName} (OBD-II CAN)",
+            "Simulated",
+            "MockCAN",
+            "sim-1.0",
+            ["SIMULATED-ISO-TP"]);
+        return new IsoTpVciAdapter(
+            info,
+            () => new SimulatedCanEcu(request, response, bytes => Respond(vehicle, null, bytes)),
+            new IsoTpOptions(request, response, false) { PaddingByte = Obd2CanIds.PaddingByte },
+            isSimulated: true);
+    }
+
     private static byte[]? Respond(SimulatedVehicle vehicle, SimulatedUdsData? uds, byte[] request)
     {
         if (uds is not null && request.Length == 3)
