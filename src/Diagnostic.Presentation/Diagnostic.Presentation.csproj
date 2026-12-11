@@ -21,6 +21,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Contracts\Contracts.csproj" />
     <ProjectReference Include="..\Adapters.Abstractions\Adapters.Abstractions.csproj" />
+    <!-- Vehicle definition data (Developer B). Used only by EcuInfoViewModel, through VehicleDataService. -->
+    <ProjectReference Include="..\VehicleData\VehicleData.csproj" />
   </ItemGroup>
 
 </Project>
