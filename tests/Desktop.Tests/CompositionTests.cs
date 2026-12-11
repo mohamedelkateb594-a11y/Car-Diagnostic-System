@@ -1,18 +1,52 @@
 using Diagnostic.Desktop.Composition;
 using Diagnostic.Desktop.Navigation;
 using Diagnostic.Desktop.ViewModels;
+using Diagnostic.Presentation;
 using Diagnostic.Presentation.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
+using VehicleData;
 using Xunit;
 
 namespace Desktop.Tests;
 
 public class CompositionTests
 {
-    private static ServiceProvider BuildProvider()
+    // An invented, valid, minimal definition file (no vehicles): enough to prove seeding and loading.
+    private const string MinimalSeed =
+        "{ \"meta\": {\"format_version\": 1, \"data_version\": 1}, "
+        + "\"sources\": [ {\"key\": \"s1\", \"name\": \"invented test source\", \"license\": \"test-only\", "
+        + "\"verification\": \"standard\"} ] }";
+
+    private static string NewTempDirectory()
     {
+        var dir = Path.Combine(Path.GetTempPath(), "desktop-composition-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        return dir;
+    }
+
+    private static void DeleteQuietly(string dir)
+    {
+        try
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+
+    // Never touches the real per-user folder: the definition file lives in a temp folder and, unless a seed is
+    // given, the seed does not exist (so the load reports DB_SEED_NOT_FOUND instead of inventing data).
+    private static ServiceProvider BuildProvider(string? directory = null, string? seedFile = null)
+    {
+        directory ??= NewTempDirectory();
         var services = new ServiceCollection();
-        services.AddDesktopServices();
+        services.AddDesktopServices(
+            Path.Combine(directory, "user", "vehicle-definitions.json"),
+            seedFile ?? Path.Combine(directory, "no-seed.json"));
         return services.BuildServiceProvider(new ServiceProviderOptions
         {
             ValidateOnBuild = true,
@@ -59,5 +93,66 @@ public class CompositionTests
         navigation.NavigateTo("scan");
 
         Assert.Same(first, navigation.Current);
+    }
+
+    [Fact]
+    public async Task AMissingSeed_IsReportedWithItsCode_NotHidden_AndTheEcuScreenStillResolves()
+    {
+        await using var provider = BuildProvider();
+
+        var status = provider.GetRequiredService<VehicleDataLoadStatus>();
+        var service = provider.GetRequiredService<VehicleDataService>();
+
+        Assert.False(status.IsLoaded);
+        Assert.Equal("DB_SEED_NOT_FOUND", status.ErrorCode);
+        Assert.Null(service.Reader);
+        Assert.NotNull(provider.GetRequiredService<EcuInfoViewModel>());
+    }
+
+    [Fact]
+    public async Task AValidSeed_IsCopiedOnFirstRun_LoadedOnce_AndSharedByTheEcuScreen()
+    {
+        var dir = NewTempDirectory();
+        try
+        {
+            var seed = Path.Combine(dir, "seed.json");
+            File.WriteAllText(seed, MinimalSeed);
+
+            await using var provider = BuildProvider(dir, seed);
+
+            var status = provider.GetRequiredService<VehicleDataLoadStatus>();
+            var service = provider.GetRequiredService<VehicleDataService>();
+
+            Assert.True(status.IsLoaded);
+            Assert.NotNull(service.Reader);
+            Assert.True(File.Exists(Path.Combine(dir, "user", "vehicle-definitions.json")));
+            Assert.Same(service, provider.GetRequiredService<VehicleDataService>());
+            Assert.Same(service, provider.GetRequiredService<VehicleDataStartupResult>().Service);
+        }
+        finally
+        {
+            DeleteQuietly(dir);
+        }
+    }
+
+    [Fact]
+    public void TheShippedSeedFile_IsNextToTheApplication_AndLoadsThroughTheStartupPath()
+    {
+        var dir = NewTempDirectory();
+        try
+        {
+            Assert.True(
+                File.Exists(VehicleDataStartup.DefaultSeedPath()),
+                "vehicle-definitions.json (the seed) was not copied next to the application.");
+
+            var result = VehicleDataStartup.Load(Path.Combine(dir, "user", "vehicle-definitions.json"));
+
+            Assert.True(result.Status.IsLoaded, result.Status.ErrorCode + ": " + result.Status.Message);
+            Assert.NotNull(result.Service.Definitions);
+        }
+        finally
+        {
+            DeleteQuietly(dir);
+        }
     }
 }

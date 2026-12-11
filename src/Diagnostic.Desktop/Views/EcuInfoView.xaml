@@ -37,6 +37,8 @@
                           SelectedItem="{Binding SelectedEcu, Mode=TwoWay}" DisplayMemberPath="DisplayName" />
                 <Button Style="{StaticResource Button.Default}" Margin="8,0,0,0" Command="{Binding ReadCommand}"
                         Content="{Binding [EcuInfoRead], Source={x:Static services:LocalizationService.Instance}}" />
+                <Button Style="{StaticResource Button.Default}" Margin="8,0,0,0" Command="{Binding LookupDefinitionsCommand}"
+                        Content="{Binding [DefLookup], Source={x:Static services:LocalizationService.Instance}}" />
             </StackPanel>
 
             <ProgressBar Height="4" Margin="0,12,0,0" IsIndeterminate="{Binding IsBusy}" />
@@ -51,45 +53,170 @@
             <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,0,0,12" TextWrapping="Wrap" Text="{Binding StatusDetail}" />
         </StackPanel>
 
-        <DataGrid Style="{StaticResource Data.Grid}" ItemsSource="{Binding Rows}">
-            <DataGrid.Columns>
-                <DataGridTemplateColumn Width="*"
-                                        Header="{Binding [EcuInfoField], Source={x:Static services:LocalizationService.Instance}}">
-                    <DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate>
-                            <TextBlock Margin="6,2">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- (1) What the ECU itself reported, read through the diagnostic engine. -->
+            <DockPanel Grid.Row="0" Margin="0,0,0,16">
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource Text.Secondary}" FontWeight="SemiBold"
+                           Margin="0,0,0,6" TextWrapping="Wrap">
+                    <TextBlock.Text>
+                        <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                            <Binding Path="LiveSourceKey" />
+                            <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                        </MultiBinding>
+                    </TextBlock.Text>
+                </TextBlock>
+                <DataGrid Style="{StaticResource Data.Grid}" ItemsSource="{Binding Rows}">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Width="*"
+                                                Header="{Binding [EcuInfoField], Source={x:Static services:LocalizationService.Instance}}">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Margin="6,2">
+                                        <TextBlock.Text>
+                                            <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                                                <Binding Path="FieldKey" />
+                                                <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                                            </MultiBinding>
+                                        </TextBlock.Text>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Binding="{Binding ValueText}" Width="2*"
+                                            Header="{Binding [EcuInfoValue], Source={x:Static services:LocalizationService.Instance}}" />
+                        <DataGridTemplateColumn Width="*"
+                                                Header="{Binding [EcuInfoStatus], Source={x:Static services:LocalizationService.Instance}}">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Margin="6,2">
+                                        <TextBlock.Text>
+                                            <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                                                <Binding Path="StatusKey" />
+                                                <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                                            </MultiBinding>
+                                        </TextBlock.Text>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Binding="{Binding Identifier}" Width="*"
+                                            Header="{Binding [EcuInfoSource], Source={x:Static services:LocalizationService.Instance}}" />
+                        <DataGridTextColumn Binding="{Binding Message}" Width="2*"
+                                            Header="{Binding [EcuInfoDetails], Source={x:Static services:LocalizationService.Instance}}" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+
+            <!-- (2) Reference definitions from the definition file. NOT read from the vehicle. -->
+            <DockPanel Grid.Row="1">
+                <StackPanel DockPanel.Dock="Top">
+                    <TextBlock Style="{StaticResource Text.Secondary}" FontWeight="SemiBold" TextWrapping="Wrap"
+                               Text="{Binding [DefHeading], Source={x:Static services:LocalizationService.Instance}}" />
+                    <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,4,0,0" TextWrapping="Wrap"
+                               Text="{Binding [DefHint], Source={x:Static services:LocalizationService.Instance}}" />
+                    <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,6,0,0" TextWrapping="Wrap">
+                        <TextBlock.Text>
+                            <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                                <Binding Path="DefinitionStatusKey" />
+                                <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                            </MultiBinding>
+                        </TextBlock.Text>
+                    </TextBlock>
+                    <TextBlock Style="{StaticResource Text.Secondary}" TextWrapping="Wrap" Text="{Binding DefinitionDetail}"
+                               Visibility="{Binding HasDefinitionDetail, Converter={StaticResource BoolToVis}}" />
+                    <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Accent.Text}"
+                               Text="{Binding [DefSample], Source={x:Static services:LocalizationService.Instance}}"
+                               Visibility="{Binding ContainsSampleData, Converter={StaticResource BoolToVis}}" />
+
+                    <StackPanel Margin="0,6,0,6" Visibility="{Binding HasMatchedVariant, Converter={StaticResource BoolToVis}}">
+                        <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding VariantText}" />
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Text.Secondary}"
+                                       Text="{Binding [DefSourceLabel], Source={x:Static services:LocalizationService.Instance}}" />
+                            <TextBlock Style="{StaticResource Text.Secondary}" Text=": " />
+                            <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding VariantSourceName}" />
+                            <TextBlock Style="{StaticResource Text.Secondary}" Text=" — " />
+                            <TextBlock Style="{StaticResource Text.Secondary}">
                                 <TextBlock.Text>
                                     <MultiBinding Converter="{StaticResource LocalizeConverter}">
-                                        <Binding Path="FieldKey" />
+                                        <Binding Path="VariantVerificationKey" />
                                         <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
                                     </MultiBinding>
                                 </TextBlock.Text>
                             </TextBlock>
-                        </DataTemplate>
-                    </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTextColumn Binding="{Binding ValueText}" Width="2*"
-                                    Header="{Binding [EcuInfoValue], Source={x:Static services:LocalizationService.Instance}}" />
-                <DataGridTemplateColumn Width="*"
-                                        Header="{Binding [EcuInfoStatus], Source={x:Static services:LocalizationService.Instance}}">
-                    <DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate>
-                            <TextBlock Margin="6,2">
-                                <TextBlock.Text>
-                                    <MultiBinding Converter="{StaticResource LocalizeConverter}">
-                                        <Binding Path="StatusKey" />
-                                        <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
-                                    </MultiBinding>
-                                </TextBlock.Text>
-                            </TextBlock>
-                        </DataTemplate>
-                    </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTextColumn Binding="{Binding Identifier}" Width="*"
-                                    Header="{Binding [EcuInfoSource], Source={x:Static services:LocalizationService.Instance}}" />
-                <DataGridTextColumn Binding="{Binding Message}" Width="2*"
-                                    Header="{Binding [EcuInfoDetails], Source={x:Static services:LocalizationService.Instance}}" />
-            </DataGrid.Columns>
-        </DataGrid>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Text.Secondary}"
+                                       Text="{Binding [DefDataVersion], Source={x:Static services:LocalizationService.Instance}}" />
+                            <TextBlock Style="{StaticResource Text.Secondary}" Text=": " />
+                            <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding DefinitionDataVersion}" />
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+
+                <DataGrid Style="{StaticResource Data.Grid}" ItemsSource="{Binding EcuDefinitions}">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Binding="{Binding DisplayName}" Width="2*"
+                                            Header="{Binding [DefEcuName], Source={x:Static services:LocalizationService.Instance}}" />
+                        <DataGridTextColumn Binding="{Binding SystemName}" Width="*"
+                                            Header="{Binding [DefSystem], Source={x:Static services:LocalizationService.Instance}}" />
+                        <DataGridTextColumn Binding="{Binding CanIds}" Width="*"
+                                            Header="{Binding [DefCanIds], Source={x:Static services:LocalizationService.Instance}}" />
+                        <DataGridTemplateColumn Width="*"
+                                                Header="{Binding [DefSupport], Source={x:Static services:LocalizationService.Instance}}">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Margin="6,2">
+                                        <TextBlock.Text>
+                                            <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                                                <Binding Path="ApplicabilityKey" />
+                                                <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                                            </MultiBinding>
+                                        </TextBlock.Text>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Binding="{Binding SourceName}" Width="*"
+                                            Header="{Binding [DefSourceLabel], Source={x:Static services:LocalizationService.Instance}}" />
+                        <DataGridTemplateColumn Width="*"
+                                                Header="{Binding [DefVerification], Source={x:Static services:LocalizationService.Instance}}">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Margin="6,2">
+                                        <TextBlock.Text>
+                                            <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                                                <Binding Path="VerificationKey" />
+                                                <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                                            </MultiBinding>
+                                        </TextBlock.Text>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="2*"
+                                                Header="{Binding [DefMatch], Source={x:Static services:LocalizationService.Instance}}">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Margin="6,2">
+                                        <TextBlock.Text>
+                                            <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                                                <Binding Path="NameMatchKey" />
+                                                <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                                            </MultiBinding>
+                                        </TextBlock.Text>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+        </Grid>
     </DockPanel>
 </UserControl>
