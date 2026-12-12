@@ -1,3 +1,4 @@
+# Signing keys: private keys must never be committed (see docs/vehicle-data/KEY_MANAGEMENT.md)
 # Build output
 bin/
 obj/
@@ -12,3 +13,6 @@ TestResults/
 .env
 *.pfx
 *.snk
+*.private.pem
+*.p12
+*.key
