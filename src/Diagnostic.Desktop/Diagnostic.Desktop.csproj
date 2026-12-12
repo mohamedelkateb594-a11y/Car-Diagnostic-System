@@ -28,6 +28,15 @@
     <ProjectReference Include="..\Diagnostic.Presentation\Diagnostic.Presentation.csproj" />
     <!-- Referenced only by Composition/SimulatedBackend.cs, the single place that knows the engine. -->
     <ProjectReference Include="..\Adapters.Mock\Adapters.Mock.csproj" />
+    <!-- Vehicle definition data (Developer B). Used only through VehicleDataService (Composition/VehicleDataStartup.cs). -->
+    <ProjectReference Include="..\VehicleData\VehicleData.csproj" />
+  </ItemGroup>
+
+  <!-- First-run seed (docs/vehicle-data/INTEGRATION_GUIDE.md section 2): shipped next to the executable as
+       vehicle-definitions.json and copied to the per-user file by VehicleDataService.LoadOrSeed, only when that
+       file does not exist yet. It is never copied over a user file. -->
+  <ItemGroup>
+    <Content Include="..\..\data\vehicle-definitions\sources\seed_data.json" Link="vehicle-definitions.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
