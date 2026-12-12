@@ -1,3 +1,4 @@
+using System.IO;
 using Diagnostic.Desktop.Composition;
 using Diagnostic.Desktop.Navigation;
 using Diagnostic.Desktop.ViewModels;
