@@ -119,7 +119,7 @@
     <sys:String x:Key="DefLookup">البحث عن التعريفات</sys:String>
     <sys:String x:Key="DefState_NotLookedUp">لم يتم البحث عن التعريفات بعد. استخدم قراءة معلومات الوحدة أو البحث عن التعريفات.</sys:String>
     <sys:String x:Key="DefState_Unavailable">بيانات تعريف السيارات غير متاحة. لا يُعرض أي بديل عنها.</sys:String>
-    <sys:String x:Key="DefState_NoVehicle">لا توجد هوية للسيارة (الشركة والطراز، أو رقم الهيكل) للبحث بها. اقرأ هوية السيارة أولًا.</sys:String>
+    <sys:String x:Key="DefState_NoVehicle">لا توجد هوية للسيارة (الشركة والطراز، أو رقم الهيكل) للبحث بها. اقرأ هوية السيارة أو اختر سيارة من شاشة اختيار السيارة.</sys:String>
     <sys:String x:Key="DefState_NoMatch">لا يوجد تعريف يطابق هذه السيارة.</sys:String>
     <sys:String x:Key="DefState_Ambiguous">أكثر من تعريف يطابق بالقدر نفسه، لذلك لا يُعرض أي منها.</sys:String>
     <sys:String x:Key="DefState_Matched">تعريف السيارة المطابق:</sys:String>
@@ -146,6 +146,20 @@
     <sys:String x:Key="DefMatchYes">نفس اسم الوحدة المختارة</sys:String>
     <sys:String x:Key="DefMatchNo">اسم مختلف</sys:String>
     <sys:String x:Key="DefMatchNoEcu">لم تُختَر وحدة</sys:String>
+
+    <sys:String x:Key="EcuSelHeading">السيارة المستخدمة في التعريفات المرجعية</sys:String>
+    <sys:String x:Key="EcuSelHint">السيارة هي التي اخترتها في شاشة اختيار السيارة. إذا لم تختر شيئًا هناك تُستخدم هوية السيارة في الجلسة الحالية. لا شيء هنا مقروء من الوحدة.</sys:String>
+    <sys:String x:Key="EcuSelCtx_Loading">جارٍ تحميل قوائم السيارات…</sys:String>
+    <sys:String x:Key="EcuSelCtx_Unavailable">بيانات تعريف السيارات غير متاحة، لذلك لا يمكن اختيار سيارة.</sys:String>
+    <sys:String x:Key="EcuSelCtx_Empty">بيانات التعريفات لا تحتوي على أي سيارة، لذلك لا يمكن اختيار سيارة.</sys:String>
+    <sys:String x:Key="EcuSelCtx_Chosen">تم اختيار سيارة في شاشة اختيار السيارة.</sys:String>
+    <sys:String x:Key="EcuSelCtx_None">لم تُختَر سيارة في شاشة اختيار السيارة.</sys:String>
+    <sys:String x:Key="EcuSelChosen">السيارة المختارة</sys:String>
+    <sys:String x:Key="EcuSelVinHeading">رقم الهيكل المفحوص في شاشة اختيار السيارة (دون اتصال، وليس مقروءًا من الوحدة)</sys:String>
+    <sys:String x:Key="DefVehicleLabel">السيارة المستخدمة في البحث</sys:String>
+    <sys:String x:Key="DefVehicleSrcSelection">مختارة في شاشة اختيار السيارة</sys:String>
+    <sys:String x:Key="DefVehicleSrcSession">هوية السيارة في الجلسة الحالية</sys:String>
+    <sys:String x:Key="DefVehicleSrcSelectionVin">رقم الهيكل المفحوص في شاشة اختيار السيارة (دون اختيار شركة أو طراز)</sys:String>
 
     <sys:String x:Key="SelHint">اختر سيارة من بيانات التعريفات، أو افحص رقم الهيكل (VIN)، أو ابحث في تعريفات أكواد الأعطال. لا شيء في هذه الشاشة مقروء من سيارة.</sys:String>
     <sys:String x:Key="SelPickerHeading">اختيار سيارة (من بيانات التعريفات)</sys:String>
