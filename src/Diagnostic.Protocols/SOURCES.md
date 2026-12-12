@@ -1,6 +1,6 @@
 # Protocol definition sources and licences
 
-Consulted 2026-11-27, 2026-11-28, 2026-11-30, 2026-12-11 and 2026-12-12. Nothing here has been verified against real hardware. Only the 29-bit identifiers were checked against a standard text (an old edition, see below).
+Consulted 2026-11-27, 2026-11-28, 2026-11-30, 2026-12-11 and 2026-12-12. Nothing here has been verified against real hardware. Only the 29-bit identifiers were checked against a standard text (an old edition, see below). Of the UDS `59 01` response, only three DTC format identifier values were checked against a standards-body document (AUTOSAR, not ISO); see "Verification status of UDS `59 01`" below.
 
 | Items | Source | Licence |
 | --- | --- | --- |
@@ -15,9 +15,33 @@ Consulted 2026-11-27, 2026-11-28, 2026-11-30, 2026-12-11 and 2026-12-12. Nothing
 | Response code values, sub-function 0x02, DTC status bits and DTC bit layout | [udsoncan](https://pypi.org/project/udsoncan/) ([docs](https://udsoncan.readthedocs.io/)) by pylessard; no code copied | MIT |
 | Sub-function 0x01 (reportNumberOfDTCByStatusMask) of service 0x19 (consulted 2026-12-11) | [pyudskit: DTC management](https://pyudskit.readthedocs.io/en/latest/services/dtc-management/); value used as a fact, no code copied | Licence not checked |
 | `59 01` response fields: availability mask, DTC format identifier (0 to 4 defined), 16-bit count (consulted 2026-12-12) | [py-uds knowledge base: services](https://uds.readthedocs.io/en/latest/pages/knowledge_base/service.html); facts only, no text or code copied | Licence not checked |
+| `59 01` DTC format identifier values 0x00 saeJ2012_da, 0x01 iso14229_1, 0x03 iso11992_4, section 7.6.2.8.6.1 "SF 0x01 – reportNumberOfDTCByStatusMask" (consulted 2026-12-12; only part of the document was read) | [AUTOSAR Specification of Diagnostics, R22-11 (AP)](https://www.autosar.org/fileadmin/standards/R22-11/AP/AUTOSAR_SWS_Diagnostics.pdf); a standards-body document that maps to the ISO values, not the ISO text itself; facts only, no text copied | Licence not checked |
 | Response code 0x78 (response pending): the client keeps waiting, bounded by an overall request timeout | [udsoncan client documentation](https://udsoncan.readthedocs.io/en/v1.17.1/udsoncan/client.html); no code copied | MIT |
 | 11-bit OBD-II identifiers (functional 7DF, physical 7E0 to 7E7, responses 7E8 to 7EF, response = request + 8) and padding byte CC (consulted 2026-11-30) | [Wikipedia: OBD-II PIDs](https://en.wikipedia.org/wiki/OBD-II_PIDs) | CC BY-SA 4.0 |
 | 29-bit OBD-II identifiers (functional 18DB33F1, physical request 18DAxxF1, response 18DAF1xx) (consulted 2026-12-11) | [ISO 15765-4:2005](https://law.resource.org/pub/us/cfr/ibr/inc/iso/iso.15765-4.2005.pdf), 6.3.2.3, public copy; newer editions exist and were not checked | ISO copyright; identifier values used as facts, no text copied |
+
+## Verification status of UDS `59 01`
+
+Response implemented in `UdsParser.ParseDtcCountByStatusMask`. **No part of it has been verified against ISO 14229-1 or on real hardware.** The ISO text could not be read (the public copy found is not machine-readable; the standard is paid).
+
+### Confirmed by a standards-body document (AUTOSAR R22-11, not ISO)
+
+| Item | What was confirmed | Limit of the check |
+| --- | --- | --- |
+| DTC format identifier values | 0x00 = saeJ2012_da, 0x01 = iso14229_1, 0x03 = iso11992_4 (AUTOSAR section 7.6.2.8.6.1, requirements SWS_DM_00061 and SWS_DM_00062, as summarised by the fetch tool) | Only part of the document was read (about characters 0 to 100000 and 200000 to 300000 of 1237940). Values 0x02 and 0x04 were not seen in AUTOSAR. The code does not interpret the value; it reports it as received. |
+| Availability mask exists in 0x19 positive responses | AUTOSAR mentions the DTCStatusAvailabilityMask in 0x19 responses (SWS_DM_00966) | Its position in `59 01` was not seen in the text read. |
+
+### Not confirmed yet: based only on py-uds (informal, licence not checked)
+
+| Item | As implemented | Status |
+| --- | --- | --- |
+| Field order | availability mask, then DTC format identifier, then count | py-uds only. Not a verified ISO fact. |
+| Size and byte order of the count | 2 bytes, high byte first | py-uds only. Not a verified ISO fact. The AUTOSAR text read did not show it. |
+| Bit 7 of the echoed sub-function | Ignored when comparing the report type (suppress-response bit) | py-uds only. Not a verified ISO fact. |
+| Format identifier values 0x02 and 0x04 | Accepted and reported as received | py-uds only. |
+| Total response length | Exactly 6 bytes, otherwise `InvalidResponse` | Follows from the three items above, so it is also unverified. |
+
+A positive result in simulated tests only shows that the parser matches the simulated ECU written by the same author.
 
 ## Attribution and licence review
 
@@ -36,7 +60,7 @@ Each is marked in code or listed here and must be confirmed with real hardware:
 - VIN response may carry a leading item count byte `01`.
 - DTC responses with an odd body length start with a count byte.
 - UDS `59 02` response layout: availability mask followed by 4-byte records.
-- UDS `59 01` response layout (availability mask, DTC format identifier, two-byte count, high byte first) matches the py-uds knowledge base (consulted 2026-12-12). The format identifier is reported as received and not interpreted. Not verified against ISO 14229-1 or real hardware.
+- UDS `59 01` response layout (availability mask, DTC format identifier, two-byte count, high byte first) matches the py-uds knowledge base (consulted 2026-12-12). The format identifier is reported as received and not interpreted. Not verified against ISO 14229-1 or real hardware. See "Verification status of UDS `59 01`" for what AUTOSAR did and did not confirm.
 - ECU discovery: an ECU answers within the listen window chosen by the caller, and the caller already knows whether the bus uses 11-bit or 29-bit identifiers (no automatic detection).
 - ISO-TP consecutive frame sequence starts at 1 and wraps to 0; reserved STmin values are treated as 127 ms.
 - Response pending: the final response must arrive within the request timeout; the timeout is not extended.
