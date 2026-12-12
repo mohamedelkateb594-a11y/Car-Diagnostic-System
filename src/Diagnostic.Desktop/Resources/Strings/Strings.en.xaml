@@ -14,6 +14,7 @@
     <sys:String x:Key="NavDtc">Fault Codes (DTC)</sys:String>
     <sys:String x:Key="NavLiveData">Live Data</sys:String>
     <sys:String x:Key="NavFreezeFrame">Freeze Frame</sys:String>
+    <sys:String x:Key="NavEcuInfo">ECU Information</sys:String>
     <sys:String x:Key="NavReports">Reports</sys:String>
 
     <sys:String x:Key="PlaceholderNotImplemented">This screen is not implemented yet.</sys:String>
@@ -95,6 +96,55 @@
     <sys:String x:Key="FreezeValue">Value</sys:String>
     <sys:String x:Key="FreezeUnit">Unit</sys:String>
     <sys:String x:Key="FreezeNone">No freeze frame is stored for this request.</sys:String>
+
+    <sys:String x:Key="EcuInfoHint">Identification fields are read from the ECU itself. A field the ECU does not send is shown as a dash, never as a default value.</sys:String>
+    <sys:String x:Key="EcuInfoRead">Read ECU information</sys:String>
+    <sys:String x:Key="EcuInfoField">Field</sys:String>
+    <sys:String x:Key="EcuInfoValue">Value</sys:String>
+    <sys:String x:Key="EcuInfoStatus">Status</sys:String>
+    <sys:String x:Key="EcuInfoSource">Requested with</sys:String>
+    <sys:String x:Key="EcuInfoDetails">Details</sys:String>
+    <sys:String x:Key="EcuField_PartNumber">Part number</sys:String>
+    <sys:String x:Key="EcuField_SoftwareVersion">Software version</sys:String>
+    <sys:String x:Key="EcuField_HardwareNumber">Hardware number</sys:String>
+    <sys:String x:Key="EcuField_Supplier">Supplier</sys:String>
+    <sys:String x:Key="EcuField_CalibrationId">Calibration ID</sys:String>
+    <sys:String x:Key="EcuField_EcuName">ECU name</sys:String>
+
+    <sys:String x:Key="EcuSrcLive">Source: read from the ECU through the diagnostic engine.</sys:String>
+    <sys:String x:Key="EcuSrcLiveSimulated">Source: SIMULATED engine — test values, not read from a real ECU.</sys:String>
+    <sys:String x:Key="DefHeading">Reference definitions — from the definition file, NOT read from the vehicle</sys:String>
+    <sys:String x:Key="DefHint">A definition is not the ECU found in the scan and says nothing about what this car supports. A name match is only a hint.</sys:String>
+    <sys:String x:Key="DefLookup">Look up definitions</sys:String>
+    <sys:String x:Key="DefState_NotLookedUp">Definitions have not been looked up yet. Use Read ECU information or Look up definitions.</sys:String>
+    <sys:String x:Key="DefState_Unavailable">Vehicle definition data is unavailable. Nothing is shown in its place.</sys:String>
+    <sys:String x:Key="DefState_NoVehicle">No vehicle identity (make and model, or VIN) is available, so no definition can be looked up. Read the vehicle identity first.</sys:String>
+    <sys:String x:Key="DefState_NoMatch">No vehicle definition matches this vehicle.</sys:String>
+    <sys:String x:Key="DefState_Ambiguous">More than one vehicle definition matches equally well, so none is shown.</sys:String>
+    <sys:String x:Key="DefState_Matched">Matched vehicle definition:</sys:String>
+    <sys:String x:Key="DefState_Error">Looking up definitions failed.</sys:String>
+    <sys:String x:Key="DefSample">The definition data contains SAMPLE data that is not verified.</sys:String>
+    <sys:String x:Key="DefDataVersion">Definition data version</sys:String>
+    <sys:String x:Key="DefSourceLabel">Source</sys:String>
+    <sys:String x:Key="DefVerification">Verification</sys:String>
+    <sys:String x:Key="DefVerification_SampleUnverified">Sample (not verified)</sys:String>
+    <sys:String x:Key="DefVerification_Standard">Standard</sys:String>
+    <sys:String x:Key="DefVerification_CrossChecked">Cross-checked</sys:String>
+    <sys:String x:Key="DefVerification_Official">Official</sys:String>
+    <sys:String x:Key="DefVerification_Verified">Verified</sys:String>
+    <sys:String x:Key="DefVerification_Unknown">Unknown</sys:String>
+    <sys:String x:Key="DefEcuName">Definition name</sys:String>
+    <sys:String x:Key="DefSystem">System</sys:String>
+    <sys:String x:Key="DefCanIds">Request / response CAN id</sys:String>
+    <sys:String x:Key="DefSupport">Applicability (per definition)</sys:String>
+    <sys:String x:Key="DefSupport_Supported">Supported</sys:String>
+    <sys:String x:Key="DefSupport_Unsupported">Not supported</sys:String>
+    <sys:String x:Key="DefSupport_Unknown">Unknown</sys:String>
+    <sys:String x:Key="DefSupport_NotTested">Not tested</sys:String>
+    <sys:String x:Key="DefMatch">Selected ECU</sys:String>
+    <sys:String x:Key="DefMatchYes">Same name as the selected ECU</sys:String>
+    <sys:String x:Key="DefMatchNo">Different name</sys:String>
+    <sys:String x:Key="DefMatchNoEcu">No ECU selected</sys:String>
 
     <sys:String x:Key="OpStatus_Success">Completed successfully.</sys:String>
     <sys:String x:Key="OpStatus_PartialSuccess">Completed partially — the data may be incomplete (see details).</sys:String>

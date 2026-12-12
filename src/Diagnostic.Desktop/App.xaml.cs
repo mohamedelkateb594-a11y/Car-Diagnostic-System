@@ -36,6 +36,17 @@ public partial class App : Application
         services.GetRequiredService<ThemeService>().Apply(ThemeService.DetectSystemTheme());
         services.GetRequiredService<LocalizationService>().Apply(LocalizationService.DetectSystemLanguage());
 
+        // Vehicle definition data is loaded here, once, at start. A failure does not stop the app: the ECU
+        // information screen reports it and shows nothing in its place.
+        var vehicleData = services.GetRequiredService<VehicleDataStartupResult>();
+        if (!vehicleData.Status.IsLoaded)
+        {
+            services.GetService<ILogger<App>>()?.LogWarning(
+                "Vehicle definition data is unavailable: {Code} {Message}",
+                vehicleData.Status.ErrorCode,
+                vehicleData.Status.Message);
+        }
+
         var window = services.GetRequiredService<MainWindow>();
         window.DataContext = services.GetRequiredService<MainViewModel>();
         window.Show();

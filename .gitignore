@@ -12,3 +12,8 @@ TestResults/
 .env
 *.pfx
 *.snk
+
+# Signing keys: private keys must never be committed (see docs/vehicle-data/KEY_MANAGEMENT.md)
+*.private.pem
+*.p12
+*.key

@@ -34,6 +34,9 @@
         <DataTemplate DataType="{x:Type pvm:FreezeFrameViewModel}">
             <views:FreezeFrameView />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type pvm:EcuInfoViewModel}">
+            <views:EcuInfoView />
+        </DataTemplate>
         <DataTemplate DataType="{x:Type pvm:ReportsViewModel}">
             <views:ReportsView />
         </DataTemplate>
