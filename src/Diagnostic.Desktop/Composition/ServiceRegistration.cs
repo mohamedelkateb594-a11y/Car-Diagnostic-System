@@ -18,10 +18,14 @@ public static class ServiceRegistration
     /// <summary>Registers everything the desktop app needs. Used by App and by the composition test.</summary>
     /// <param name="vehicleDataFilePath">Null = the per-user definition file. Tests pass a temp file.</param>
     /// <param name="vehicleDataSeedPath">Null = the seed file shipped next to the executable.</param>
+    /// <param name="vinSourcesPath">Null = vin_sources.json shipped next to the executable.</param>
+    /// <param name="rootKeysPath">Null = root-public-keys.json (public keys only) shipped next to the executable.</param>
     public static IServiceCollection AddDesktopServices(
         this IServiceCollection services,
         string? vehicleDataFilePath = null,
-        string? vehicleDataSeedPath = null)
+        string? vehicleDataSeedPath = null,
+        string? vinSourcesPath = null,
+        string? rootKeysPath = null)
     {
         services.AddLogging(builder => builder
             .AddDebug()
@@ -37,6 +41,14 @@ public static class ServiceRegistration
         services.AddSingleton<VehicleDataService>(sp => sp.GetRequiredService<VehicleDataStartupResult>().Service);
         services.AddSingleton<VehicleDataLoadStatus>(sp => sp.GetRequiredService<VehicleDataStartupResult>().Status);
 
+        // Vehicle selection / VIN check / trouble code search over the shared VehicleDataService, plus the status of the
+        // two shipped data files (VIN source table, root public keys).
+        services.AddSingleton(sp => VehicleSelectionStartup.Load(
+            sp.GetRequiredService<VehicleDataService>(), vinSourcesPath, rootKeysPath));
+        services.AddSingleton(sp => sp.GetRequiredService<VehicleSelectionStartupResult>().Service);
+        services.AddSingleton(sp => sp.GetRequiredService<VehicleSelectionStartupResult>().Trust);
+        services.AddSingleton(sp => sp.GetRequiredService<VehicleSelectionStartupResult>().VinTable);
+
         services.AddSingleton<AppSession>();
         services.AddSingleton<ThemeService>();
         services.AddSingleton(LocalizationService.Instance);
@@ -47,6 +59,7 @@ public static class ServiceRegistration
         services.AddSingleton<DashboardViewModel>();
         services.AddSingleton<ConnectionViewModel>();
         services.AddSingleton<VehicleViewModel>();
+        services.AddSingleton<VehicleSelectionViewModel>();
         services.AddSingleton<ScanViewModel>();
         services.AddSingleton<DtcViewModel>();
         services.AddSingleton<LiveDataViewModel>();
@@ -69,6 +82,7 @@ public static class ServiceRegistration
                 ["dashboard"] = () => sp.GetRequiredService<DashboardViewModel>(),
                 ["connection"] = () => sp.GetRequiredService<ConnectionViewModel>(),
                 ["vehicle"] = () => sp.GetRequiredService<VehicleViewModel>(),
+                ["vehicleselect"] = () => sp.GetRequiredService<VehicleSelectionViewModel>(),
                 ["scan"] = () => sp.GetRequiredService<ScanViewModel>(),
                 ["dtc"] = () => sp.GetRequiredService<DtcViewModel>(),
                 ["livedata"] = () => sp.GetRequiredService<LiveDataViewModel>(),

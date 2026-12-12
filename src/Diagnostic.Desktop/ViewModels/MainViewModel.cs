@@ -70,6 +70,7 @@ public sealed class MainViewModel : ViewModelBase
         Register("dashboard", "NavDashboard", null);
         Register("connection", "NavConnection", "C-102");
         Register("vehicle", "NavVehicle", "C-103");
+        Register("vehicleselect", "NavVehicleSelect", null);
         Register("scan", "NavScan", "C-104");
         Register("dtc", "NavDtc", "C-104");
         Register("livedata", "NavLiveData", "C-105");

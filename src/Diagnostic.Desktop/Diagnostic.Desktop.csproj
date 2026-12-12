@@ -39,4 +39,12 @@
     <Content Include="..\..\data\vehicle-definitions\sources\seed_data.json" Link="vehicle-definitions.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- Read-only data files shipped next to the executable (Composition/VehicleSelectionStartup.cs):
+       vin_sources.json = documented VIN sources (no WMI rows yet), root-public-keys.json = root PUBLIC keys only.
+       Private signing keys are never shipped; the repository test NoPrivateKeysInRepoTests guards that. -->
+  <ItemGroup>
+    <Content Include="..\..\data\vin\vin_sources.json" Link="vin_sources.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\data\trust\root-public-keys.json" Link="root-public-keys.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
