@@ -32,7 +32,7 @@ public class UdsDtcCountEngineTests
     public async Task Request_carries_the_status_mask_unchanged(int mask)
     {
         var (manager, adapter) = await ConnectAsync();
-        await using var _ = manager;
+        await using var owner = manager;
         byte[]? seen = null;
         adapter.ResponseOverride = request =>
         {
@@ -55,7 +55,7 @@ public class UdsDtcCountEngineTests
     public async Task Count_boundaries_are_read_from_two_bytes(string hex, int expected)
     {
         var (manager, adapter) = await ConnectAsync();
-        await using var _ = manager;
+        await using var owner = manager;
         adapter.ResponseOverride = _ => Convert.FromHexString(hex);
 
         var result = await new UdsReader(manager).CountDtcsByStatusMaskAsync(0xFF, None);
@@ -68,7 +68,7 @@ public class UdsDtcCountEngineTests
     public async Task Format_identifier_and_availability_mask_are_reported_as_received()
     {
         var (manager, adapter) = await ConnectAsync();
-        await using var _ = manager;
+        await using var owner = manager;
         adapter.ResponseOverride = _ => [0x59, 0x01, 0x2C, 0x7B, 0x00, 0x02];
 
         var result = await new UdsReader(manager).CountDtcsByStatusMaskAsync(0xFF, None);
@@ -90,7 +90,7 @@ public class UdsDtcCountEngineTests
     public async Task Truncated_or_wrong_responses_are_invalid_and_carry_no_data(string hex)
     {
         var (manager, adapter) = await ConnectAsync();
-        await using var _ = manager;
+        await using var owner = manager;
         adapter.ResponseOverride = _ => Convert.FromHexString(hex);
 
         var result = await new UdsReader(manager).CountDtcsByStatusMaskAsync(0xFF, None);
@@ -110,7 +110,7 @@ public class UdsDtcCountEngineTests
     public async Task Negative_response_is_never_success_and_keeps_the_original_bytes(int code, OperationStatus status)
     {
         var (manager, adapter) = await ConnectAsync();
-        await using var _ = manager;
+        await using var owner = manager;
         adapter.ResponseOverride = _ => [0x7F, 0x19, (byte)code];
 
         var result = await new UdsReader(manager).CountDtcsByStatusMaskAsync(0xFF, None);
@@ -129,7 +129,7 @@ public class UdsDtcCountEngineTests
     public async Task Malformed_negative_response_is_invalid(string hex)
     {
         var (manager, adapter) = await ConnectAsync();
-        await using var _ = manager;
+        await using var owner = manager;
         adapter.ResponseOverride = _ => Convert.FromHexString(hex);
 
         var result = await new UdsReader(manager).CountDtcsByStatusMaskAsync(0xFF, None);
@@ -142,7 +142,7 @@ public class UdsDtcCountEngineTests
     public async Task Silent_ecu_gives_timeout()
     {
         var (manager, adapter) = await ConnectAsync(Fast);
-        await using var _ = manager;
+        await using var owner = manager;
         adapter.Fault = MockFault.NoResponse;
 
         var result = await new UdsReader(manager).CountDtcsByStatusMaskAsync(0xFF, None);
@@ -155,7 +155,7 @@ public class UdsDtcCountEngineTests
     public async Task Reader_works_again_after_a_timeout()
     {
         var (manager, adapter) = await ConnectAsync(Fast);
-        await using var _ = manager;
+        await using var owner = manager;
         var reader = new UdsReader(manager);
         adapter.Fault = MockFault.NoResponse;
         await reader.CountDtcsByStatusMaskAsync(0xFF, None);
@@ -172,7 +172,7 @@ public class UdsDtcCountEngineTests
     public async Task Cancelled_token_gives_cancelled_without_data()
     {
         var (manager, _) = await ConnectAsync();
-        await using var _ = manager;
+        await using var owner = manager;
         using var cts = new CancellationTokenSource();
         await cts.CancelAsync();
 
@@ -197,7 +197,7 @@ public class UdsDtcCountEngineTests
     public async Task Lost_connection_is_a_transport_error_then_not_connected()
     {
         var (manager, adapter) = await ConnectAsync();
-        await using var _ = manager;
+        await using var owner = manager;
         var reader = new UdsReader(manager);
         adapter.Fault = MockFault.Disconnect;
 
@@ -209,10 +209,10 @@ public class UdsDtcCountEngineTests
     }
 
     [Fact]
-    public async Task Reconnecting_does_not_let_a_stale_session_send()
+    public async Task Disconnected_session_cannot_send()
     {
         var (manager, _) = await ConnectAsync();
-        await using var _ = manager;
+        await using var owner = manager;
         await manager.DisconnectAsync(None);
 
         var result = await new UdsReader(manager).CountDtcsByStatusMaskAsync(0xFF, None);
@@ -221,11 +221,11 @@ public class UdsDtcCountEngineTests
     }
 
     [Fact]
-    public async Task Adapter_without_a_vehicle_answer_for_uds_is_unsupported_not_a_count()
+    public async Task Adapter_without_uds_data_is_unsupported_not_a_count()
     {
         // The plain mock adapter has no UDS data: it answers 7F 19 11 (service not supported).
         var (manager, _) = await ConnectAsync();
-        await using var _ = manager;
+        await using var owner = manager;
 
         var result = await new UdsReader(manager).CountDtcsByStatusMaskAsync(0xFF, None);
 
