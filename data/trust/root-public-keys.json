@@ -1,0 +1,6 @@
+{
+  "format_version": 1,
+  "status": "NOT_PROVISIONED",
+  "note": "Public keys only. Until the owner adds the root public keys here, the application refuses every update package. Procedure: docs/vehicle-data/KEY_MANAGEMENT.md",
+  "keys": []
+}
