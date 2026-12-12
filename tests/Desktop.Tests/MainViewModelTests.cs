@@ -16,11 +16,12 @@ public class MainViewModelTests
     }
 
     [Fact]
-    public void Constructor_RegistersNineScreensAndSelectsDashboard()
+    public void Constructor_RegistersTenScreensAndSelectsDashboard()
     {
         var (viewModel, navigation) = Create();
 
-        Assert.Equal(9, navigation.Items.Count);
+        Assert.Equal(10, navigation.Items.Count);
+        Assert.Contains(navigation.Items, item => item.Key == "vehicleselect" && item.TitleKey == "NavVehicleSelect");
         Assert.Equal("dashboard", viewModel.SelectedItem?.Key);
         Assert.Equal("dashboard", navigation.CurrentKey);
     }
