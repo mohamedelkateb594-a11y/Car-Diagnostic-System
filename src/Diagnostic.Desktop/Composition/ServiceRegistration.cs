@@ -37,6 +37,9 @@ public static class ServiceRegistration
         services.AddSingleton<VehicleDataService>(sp => sp.GetRequiredService<VehicleDataStartupResult>().Service);
         services.AddSingleton<VehicleDataLoadStatus>(sp => sp.GetRequiredService<VehicleDataStartupResult>().Status);
 
+        // Make / model / year / engine lists over the same data service (no WMI table is supplied by the app yet).
+        services.AddSingleton(sp => new VehicleSelectionService(sp.GetRequiredService<VehicleDataService>()));
+
         services.AddSingleton<AppSession>();
         services.AddSingleton<ThemeService>();
         services.AddSingleton(LocalizationService.Instance);
