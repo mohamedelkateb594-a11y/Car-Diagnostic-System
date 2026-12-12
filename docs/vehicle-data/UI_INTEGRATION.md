@@ -1,8 +1,7 @@
 # Connecting the vehicle data to the UI (for Developer C)
 
 All of this is in the `VehicleData` project. Nothing here talks to a vehicle: it answers "what do the definitions say".
-The shared contract types are used as they are (`OperationResult<T>`, `VehicleVariantInfo`, `DtcRecord`); no new shared
-interface was added.
+The shared contract types are used as they are (`OperationResult<T>`, `DtcRecord`); no new shared interface was added.
 
 ## Start-up
 
@@ -26,7 +25,7 @@ Show `data.Definitions?.ContainsSampleData` to the user when it is true (sample 
 | model | `GetModelsAsync(make, ct)` | sorted names |
 | year | `GetYearsAsync(make, model, ct)` | model years, newest first |
 | engine | `GetEnginesAsync(make, model, year, ct)` | engines; an **empty list means not recorded**, let the user continue without one |
-| result | `SearchVehiclesAsync(make, model, year, engine, ct)` | variants with `Confidence`, `MatchBasis`, `Verification` |
+| result | `SearchVehiclesAsync(make, model, year, engine, ct)` | `VehicleVariantInfo` rows with `Confidence`, `Basis` and `Verification` |
 
 Show the verification level of the result; do not present `SampleUnverified` or `CrossChecked` data as confirmed.
 
