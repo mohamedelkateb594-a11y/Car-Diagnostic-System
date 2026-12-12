@@ -118,7 +118,7 @@
     <sys:String x:Key="DefLookup">Look up definitions</sys:String>
     <sys:String x:Key="DefState_NotLookedUp">Definitions have not been looked up yet. Use Read ECU information or Look up definitions.</sys:String>
     <sys:String x:Key="DefState_Unavailable">Vehicle definition data is unavailable. Nothing is shown in its place.</sys:String>
-    <sys:String x:Key="DefState_NoVehicle">No vehicle identity (make and model, or VIN) is available, so no definition can be looked up. Read the vehicle identity first.</sys:String>
+    <sys:String x:Key="DefState_NoVehicle">No vehicle identity (make and model, or VIN) is available, so no definition can be looked up. Read the vehicle identity or choose a vehicle above.</sys:String>
     <sys:String x:Key="DefState_NoMatch">No vehicle definition matches this vehicle.</sys:String>
     <sys:String x:Key="DefState_Ambiguous">More than one vehicle definition matches equally well, so none is shown.</sys:String>
     <sys:String x:Key="DefState_Matched">Matched vehicle definition:</sys:String>
@@ -145,6 +145,25 @@
     <sys:String x:Key="DefMatchYes">Same name as the selected ECU</sys:String>
     <sys:String x:Key="DefMatchNo">Different name</sys:String>
     <sys:String x:Key="DefMatchNoEcu">No ECU selected</sys:String>
+
+    <sys:String x:Key="SelHeading">Choose a vehicle from the definition data (optional)</sys:String>
+    <sys:String x:Key="SelHint">The lists come from the definition file, not from the connected car. If nothing is chosen, the vehicle identity of the current session is used.</sys:String>
+    <sys:String x:Key="SelMake">Make</sys:String>
+    <sys:String x:Key="SelModel">Model</sys:String>
+    <sys:String x:Key="SelYear">Model year</sys:String>
+    <sys:String x:Key="SelEngine">Engine</sys:String>
+    <sys:String x:Key="SelReload">Reload lists</sys:String>
+    <sys:String x:Key="SelUseSession">Use the session vehicle</sys:String>
+    <sys:String x:Key="SelEnginesNotRecorded">No engine is recorded for this year. That means not recorded, not that the car has no engine.</sys:String>
+    <sys:String x:Key="SelState_NotLoaded">The lists have not been loaded yet.</sys:String>
+    <sys:String x:Key="SelState_Loading">Loading the lists…</sys:String>
+    <sys:String x:Key="SelState_Ready">Lists loaded from the definition data.</sys:String>
+    <sys:String x:Key="SelState_Empty">The definition data lists no vehicles.</sys:String>
+    <sys:String x:Key="SelState_Unavailable">Vehicle definition data is unavailable, so no list can be shown.</sys:String>
+    <sys:String x:Key="SelState_Error">Loading the lists failed.</sys:String>
+    <sys:String x:Key="DefVehicleLabel">Vehicle used for the lookup</sys:String>
+    <sys:String x:Key="DefVehicleSrcManual">chosen from the definition lists</sys:String>
+    <sys:String x:Key="DefVehicleSrcSession">the vehicle identity of the current session</sys:String>
 
     <sys:String x:Key="OpStatus_Success">Completed successfully.</sys:String>
     <sys:String x:Key="OpStatus_PartialSuccess">Completed partially — the data may be incomplete (see details).</sys:String>

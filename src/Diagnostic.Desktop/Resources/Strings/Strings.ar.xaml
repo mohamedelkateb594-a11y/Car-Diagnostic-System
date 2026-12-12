@@ -118,7 +118,7 @@
     <sys:String x:Key="DefLookup">البحث عن التعريفات</sys:String>
     <sys:String x:Key="DefState_NotLookedUp">لم يتم البحث عن التعريفات بعد. استخدم قراءة معلومات الوحدة أو البحث عن التعريفات.</sys:String>
     <sys:String x:Key="DefState_Unavailable">بيانات تعريف السيارات غير متاحة. لا يُعرض أي بديل عنها.</sys:String>
-    <sys:String x:Key="DefState_NoVehicle">لا توجد هوية للسيارة (الشركة والطراز، أو رقم الهيكل) للبحث بها. اقرأ هوية السيارة أولًا.</sys:String>
+    <sys:String x:Key="DefState_NoVehicle">لا توجد هوية للسيارة (الشركة والطراز، أو رقم الهيكل) للبحث بها. اقرأ هوية السيارة أو اختر سيارة من الأعلى.</sys:String>
     <sys:String x:Key="DefState_NoMatch">لا يوجد تعريف يطابق هذه السيارة.</sys:String>
     <sys:String x:Key="DefState_Ambiguous">أكثر من تعريف يطابق بالقدر نفسه، لذلك لا يُعرض أي منها.</sys:String>
     <sys:String x:Key="DefState_Matched">تعريف السيارة المطابق:</sys:String>
@@ -145,6 +145,25 @@
     <sys:String x:Key="DefMatchYes">نفس اسم الوحدة المختارة</sys:String>
     <sys:String x:Key="DefMatchNo">اسم مختلف</sys:String>
     <sys:String x:Key="DefMatchNoEcu">لم تُختَر وحدة</sys:String>
+
+    <sys:String x:Key="SelHeading">اختر سيارة من بيانات التعريفات (اختياري)</sys:String>
+    <sys:String x:Key="SelHint">القوائم من ملف التعريفات وليست من السيارة المتصلة. إذا لم تختر شيئًا تُستخدم هوية السيارة في الجلسة الحالية.</sys:String>
+    <sys:String x:Key="SelMake">الشركة المصنعة</sys:String>
+    <sys:String x:Key="SelModel">الطراز</sys:String>
+    <sys:String x:Key="SelYear">سنة الصنع</sys:String>
+    <sys:String x:Key="SelEngine">المحرك</sys:String>
+    <sys:String x:Key="SelReload">إعادة تحميل القوائم</sys:String>
+    <sys:String x:Key="SelUseSession">استخدام سيارة الجلسة</sys:String>
+    <sys:String x:Key="SelEnginesNotRecorded">لا يوجد محرك مسجّل لهذه السنة. هذا يعني أنه غير مسجّل، وليس أن السيارة بلا محرك.</sys:String>
+    <sys:String x:Key="SelState_NotLoaded">لم تُحمّل القوائم بعد.</sys:String>
+    <sys:String x:Key="SelState_Loading">جارٍ تحميل القوائم…</sys:String>
+    <sys:String x:Key="SelState_Ready">تم تحميل القوائم من بيانات التعريفات.</sys:String>
+    <sys:String x:Key="SelState_Empty">بيانات التعريفات لا تحتوي على أي سيارة.</sys:String>
+    <sys:String x:Key="SelState_Unavailable">بيانات تعريف السيارات غير متاحة، لذلك لا تمكن إظهار أي قائمة.</sys:String>
+    <sys:String x:Key="SelState_Error">فشل تحميل القوائم.</sys:String>
+    <sys:String x:Key="DefVehicleLabel">السيارة المستخدمة في البحث</sys:String>
+    <sys:String x:Key="DefVehicleSrcManual">مختارة من قوائم التعريفات</sys:String>
+    <sys:String x:Key="DefVehicleSrcSession">هوية السيارة في الجلسة الحالية</sys:String>
 
     <sys:String x:Key="OpStatus_Success">تمت العملية بنجاح.</sys:String>
     <sys:String x:Key="OpStatus_PartialSuccess">تمت العملية جزئيًا — قد تكون البيانات ناقصة (انظر التفاصيل).</sys:String>

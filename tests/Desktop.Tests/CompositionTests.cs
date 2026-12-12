@@ -12,11 +12,21 @@ namespace Desktop.Tests;
 
 public class CompositionTests
 {
-    // An invented, valid, minimal definition file (no vehicles): enough to prove seeding and loading.
-    private const string MinimalSeed =
-        "{ \"meta\": {\"format_version\": 1, \"data_version\": 1}, "
-        + "\"sources\": [ {\"key\": \"s1\", \"name\": \"invented test source\", \"license\": \"test-only\", "
-        + "\"verification\": \"standard\"} ] }";
+    // An invented, valid definition file with one make, model and variant: enough to prove the data reaches the
+    // ECU screen's lists through the registered services.
+    private const string OneVehicleSeed = """
+        {
+          "meta": { "format_version": 1, "data_version": 1 },
+          "sources": [ { "key": "s1", "name": "invented test source", "license": "test-only", "verification": "sample_unverified", "notes": "not real" } ],
+          "manufacturers": [
+            { "name": "TestMake", "country": "XX", "source": "s1", "models": [
+              { "name": "Alpha", "generation": "G1", "source": "s1", "variants": [
+                { "year_from": 2016, "year_to": 2020, "engine_code": "T15", "market": "EU", "source": "s1" }
+              ] }
+            ] }
+          ]
+        }
+        """;
 
     private static string NewTempDirectory()
     {
@@ -117,7 +127,7 @@ public class CompositionTests
         try
         {
             var seed = Path.Combine(dir, "seed.json");
-            File.WriteAllText(seed, MinimalSeed);
+            File.WriteAllText(seed, OneVehicleSeed);
 
             await using var provider = BuildProvider(dir, seed);
 
@@ -134,6 +144,43 @@ public class CompositionTests
         {
             DeleteQuietly(dir);
         }
+    }
+
+    [Fact]
+    public async Task TheRegisteredEcuScreen_ListsTheMakesAndModelsOfTheLoadedDefinitionData()
+    {
+        var dir = NewTempDirectory();
+        try
+        {
+            var seed = Path.Combine(dir, "seed.json");
+            File.WriteAllText(seed, OneVehicleSeed);
+
+            await using var provider = BuildProvider(dir, seed);
+            var screen = provider.GetRequiredService<EcuInfoViewModel>();
+
+            await screen.LoadSelectionCommand.ExecuteAsync();
+            await screen.SelectMakeAsync("TestMake");
+
+            Assert.Equal(SelectionLoadState.Ready, screen.SelectionLoad);
+            Assert.Equal(new[] { "TestMake" }, screen.Makes.ToArray());
+            Assert.Equal(new[] { "Alpha" }, screen.Models.ToArray());
+        }
+        finally
+        {
+            DeleteQuietly(dir);
+        }
+    }
+
+    [Fact]
+    public async Task TheRegisteredEcuScreen_ReportsUnavailableLists_WhenTheDataDidNotLoad()
+    {
+        await using var provider = BuildProvider();
+        var screen = provider.GetRequiredService<EcuInfoViewModel>();
+
+        await screen.LoadSelectionCommand.ExecuteAsync();
+
+        Assert.Equal(SelectionLoadState.Unavailable, screen.SelectionLoad);
+        Assert.Empty(screen.Makes);
     }
 
     [Fact]
