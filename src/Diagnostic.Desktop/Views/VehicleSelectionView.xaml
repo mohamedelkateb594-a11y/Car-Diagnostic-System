@@ -1,0 +1,228 @@
+<UserControl x:Class="Diagnostic.Desktop.Views.VehicleSelectionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:services="clr-namespace:Diagnostic.Desktop.Services">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+            <TextBlock Style="{StaticResource Text.Title}"
+                       Text="{Binding [NavVehicleSelect], Source={x:Static services:LocalizationService.Instance}}" />
+            <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,8,0,0" TextWrapping="Wrap"
+                       Text="{Binding [SelHint], Source={x:Static services:LocalizationService.Instance}}" />
+
+            <!-- State of the definition data: never replaced by anything when it is missing. -->
+            <StackPanel Margin="0,8,0,0">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasData}" Value="False">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <TextBlock Style="{StaticResource Text.Secondary}" TextWrapping="Wrap">
+                    <TextBlock.Text>
+                        <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                            <Binding Path="DataStatusKey" />
+                            <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                        </MultiBinding>
+                    </TextBlock.Text>
+                </TextBlock>
+                <TextBlock Style="{StaticResource Text.Secondary}" TextWrapping="Wrap" Text="{Binding DataDetail}" />
+            </StackPanel>
+            <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Accent.Text}"
+                       Text="{Binding [DefSample], Source={x:Static services:LocalizationService.Instance}}"
+                       Visibility="{Binding ContainsSampleData, Converter={StaticResource BoolToVis}}" />
+            <StackPanel Orientation="Horizontal" Visibility="{Binding HasData, Converter={StaticResource BoolToVis}}">
+                <TextBlock Style="{StaticResource Text.Secondary}"
+                           Text="{Binding [DefDataVersion], Source={x:Static services:LocalizationService.Instance}}" />
+                <TextBlock Style="{StaticResource Text.Secondary}" Text=": " />
+                <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding DefinitionDataVersion}" />
+            </StackPanel>
+
+            <ProgressBar Height="4" Margin="0,12,0,0" IsIndeterminate="{Binding IsBusy}" />
+            <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,8,0,0" TextWrapping="Wrap">
+                <TextBlock.Text>
+                    <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                        <Binding Path="StatusKey" />
+                        <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                    </MultiBinding>
+                </TextBlock.Text>
+            </TextBlock>
+            <TextBlock Style="{StaticResource Text.Secondary}" TextWrapping="Wrap" Text="{Binding StatusDetail}" />
+
+            <!-- (1) Vehicle picker: make, model, year, engine. -->
+            <TextBlock Style="{StaticResource Text.Secondary}" FontWeight="SemiBold" Margin="0,16,0,0" TextWrapping="Wrap"
+                       Text="{Binding [SelPickerHeading], Source={x:Static services:LocalizationService.Instance}}" />
+            <WrapPanel Margin="0,8,0,0">
+                <TextBlock VerticalAlignment="Center" Margin="0,0,6,0" Style="{StaticResource Text.Secondary}"
+                           Text="{Binding [VehMake], Source={x:Static services:LocalizationService.Instance}}" />
+                <ComboBox MinWidth="140" Margin="0,0,12,6" ItemsSource="{Binding Makes}"
+                          SelectedItem="{Binding SelectedMake, Mode=TwoWay}" />
+                <TextBlock VerticalAlignment="Center" Margin="0,0,6,0" Style="{StaticResource Text.Secondary}"
+                           Text="{Binding [VehModel], Source={x:Static services:LocalizationService.Instance}}" />
+                <ComboBox MinWidth="140" Margin="0,0,12,6" ItemsSource="{Binding Models}"
+                          SelectedItem="{Binding SelectedModel, Mode=TwoWay}" />
+                <TextBlock VerticalAlignment="Center" Margin="0,0,6,0" Style="{StaticResource Text.Secondary}"
+                           Text="{Binding [VehYear], Source={x:Static services:LocalizationService.Instance}}" />
+                <ComboBox MinWidth="90" Margin="0,0,12,6" ItemsSource="{Binding Years}"
+                          SelectedItem="{Binding SelectedYear, Mode=TwoWay}" />
+                <TextBlock VerticalAlignment="Center" Margin="0,0,6,0" Style="{StaticResource Text.Secondary}"
+                           Text="{Binding [VehEngine], Source={x:Static services:LocalizationService.Instance}}" />
+                <ComboBox MinWidth="120" Margin="0,0,12,6" ItemsSource="{Binding Engines}"
+                          SelectedItem="{Binding SelectedEngine, Mode=TwoWay}" />
+                <Button Style="{StaticResource Button.Default}" Margin="0,0,8,6" Command="{Binding SearchVehiclesCommand}"
+                        Content="{Binding [SelSearch], Source={x:Static services:LocalizationService.Instance}}" />
+                <Button Style="{StaticResource Button.Default}" Margin="0,0,0,6" Command="{Binding RefreshCommand}"
+                        Content="{Binding [SelRefresh], Source={x:Static services:LocalizationService.Instance}}" />
+            </WrapPanel>
+            <TextBlock Style="{StaticResource Text.Secondary}" TextWrapping="Wrap"
+                       Text="{Binding [SelEngineHint], Source={x:Static services:LocalizationService.Instance}}" />
+            <TextBlock Margin="0,6,0,0" TextWrapping="Wrap"
+                       Text="{Binding [SelNoMatch], Source={x:Static services:LocalizationService.Instance}}"
+                       Visibility="{Binding HasNoMatch, Converter={StaticResource BoolToVis}}" />
+            <DataGrid Style="{StaticResource Data.Grid}" Margin="0,8,0,0" MaxHeight="200" ItemsSource="{Binding Matches}">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Binding="{Binding Text}" Width="2*"
+                                        Header="{Binding [SelVehicle], Source={x:Static services:LocalizationService.Instance}}" />
+                    <DataGridTextColumn Binding="{Binding SourceName}" Width="*"
+                                        Header="{Binding [DefSourceLabel], Source={x:Static services:LocalizationService.Instance}}" />
+                    <DataGridTemplateColumn Width="*"
+                                            Header="{Binding [DefVerification], Source={x:Static services:LocalizationService.Instance}}">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Margin="6,2">
+                                    <TextBlock.Text>
+                                        <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                                            <Binding Path="VerificationKey" />
+                                            <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                                        </MultiBinding>
+                                    </TextBlock.Text>
+                                </TextBlock>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Binding="{Binding ConfidenceText}" Width="*"
+                                        Header="{Binding [SelConfidence], Source={x:Static services:LocalizationService.Instance}}" />
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <!-- (2) VIN check, offline. Years are candidates; a manufacturer is shown only from the documented table. -->
+            <TextBlock Style="{StaticResource Text.Secondary}" FontWeight="SemiBold" Margin="0,20,0,0" TextWrapping="Wrap"
+                       Text="{Binding [SelVinHeading], Source={x:Static services:LocalizationService.Instance}}" />
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <TextBlock VerticalAlignment="Center" Margin="0,0,6,0" Style="{StaticResource Text.Secondary}"
+                           Text="{Binding [VehVin], Source={x:Static services:LocalizationService.Instance}}" />
+                <TextBox MinWidth="260" MaxLength="40" Text="{Binding VinText, UpdateSourceTrigger=PropertyChanged}" />
+                <Button Style="{StaticResource Button.Default}" Margin="8,0,0,0" Command="{Binding DecodeVinCommand}"
+                        Content="{Binding [SelVinDecode], Source={x:Static services:LocalizationService.Instance}}" />
+            </StackPanel>
+            <StackPanel Margin="0,8,0,0" Visibility="{Binding HasVinResult, Converter={StaticResource BoolToVis}}">
+                <TextBlock FontWeight="SemiBold" TextWrapping="Wrap">
+                    <TextBlock.Text>
+                        <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                            <Binding Path="VinStateKey" />
+                            <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                        </MultiBinding>
+                    </TextBlock.Text>
+                </TextBlock>
+                <StackPanel Visibility="{Binding VinIsValid, Converter={StaticResource BoolToVis}}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Text.Secondary}"
+                                   Text="{Binding [SelVinWmi], Source={x:Static services:LocalizationService.Instance}}" />
+                        <TextBlock Style="{StaticResource Text.Secondary}" Text=": " />
+                        <TextBlock Text="{Binding VinWmi}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Text.Secondary}"
+                                   Text="{Binding [SelVinYears], Source={x:Static services:LocalizationService.Instance}}" />
+                        <TextBlock Style="{StaticResource Text.Secondary}" Text=": " />
+                        <TextBlock Text="{Binding VinYearsText}" />
+                    </StackPanel>
+                    <TextBlock TextWrapping="Wrap">
+                        <TextBlock.Text>
+                            <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                                <Binding Path="VinCheckDigitKey" />
+                                <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                            </MultiBinding>
+                        </TextBlock.Text>
+                    </TextBlock>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock TextWrapping="Wrap">
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                                    <Binding Path="VinManufacturerKey" />
+                                    <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
+                        <TextBlock Margin="6,0,0,0" FontWeight="SemiBold" Text="{Binding VinManufacturerText}" />
+                    </StackPanel>
+                </StackPanel>
+            </StackPanel>
+
+            <!-- (3) Trouble code search box (definitions, not codes read from the car). -->
+            <TextBlock Style="{StaticResource Text.Secondary}" FontWeight="SemiBold" Margin="0,20,0,0" TextWrapping="Wrap"
+                       Text="{Binding [SelDtcHeading], Source={x:Static services:LocalizationService.Instance}}" />
+            <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,4,0,0" TextWrapping="Wrap"
+                       Text="{Binding [SelDtcHint], Source={x:Static services:LocalizationService.Instance}}" />
+            <TextBox Margin="0,8,0,0" MaxWidth="420" HorizontalAlignment="Left" MinWidth="260"
+                     Text="{Binding DtcQuery, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,6,0,0" TextWrapping="Wrap">
+                <TextBlock.Text>
+                    <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                        <Binding Path="DtcStateKey" />
+                        <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                    </MultiBinding>
+                </TextBlock.Text>
+            </TextBlock>
+            <TextBlock Style="{StaticResource Text.Secondary}" TextWrapping="Wrap" Text="{Binding DtcStateDetail}" />
+            <DataGrid Style="{StaticResource Data.Grid}" Margin="0,8,0,0" MaxHeight="240" ItemsSource="{Binding DtcResults}">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Binding="{Binding Code}" Width="*"
+                                        Header="{Binding [DtcCode], Source={x:Static services:LocalizationService.Instance}}" />
+                    <DataGridTextColumn Binding="{Binding Description}" Width="3*"
+                                        Header="{Binding [DtcDescription], Source={x:Static services:LocalizationService.Instance}}" />
+                    <DataGridTextColumn Binding="{Binding SourceId}" Width="*"
+                                        Header="{Binding [SelDtcSource], Source={x:Static services:LocalizationService.Instance}}" />
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <!-- (4) What the application can and cannot do yet: update keys and the VIN manufacturer table. -->
+            <TextBlock Style="{StaticResource Text.Secondary}" FontWeight="SemiBold" Margin="0,20,0,0" TextWrapping="Wrap"
+                       Text="{Binding [SelTrustHeading], Source={x:Static services:LocalizationService.Instance}}" />
+            <TextBlock Style="{StaticResource Text.Secondary}" TextWrapping="Wrap">
+                <TextBlock.Text>
+                    <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                        <Binding Path="TrustStateKey" />
+                        <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                    </MultiBinding>
+                </TextBlock.Text>
+            </TextBlock>
+            <TextBlock Style="{StaticResource Text.Secondary}" TextWrapping="Wrap" Text="{Binding TrustDetail}" />
+
+            <TextBlock Style="{StaticResource Text.Secondary}" FontWeight="SemiBold" Margin="0,12,0,0" TextWrapping="Wrap"
+                       Text="{Binding [SelVinTableHeading], Source={x:Static services:LocalizationService.Instance}}" />
+            <TextBlock Style="{StaticResource Text.Secondary}" TextWrapping="Wrap">
+                <TextBlock.Text>
+                    <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                        <Binding Path="VinTableStateKey" />
+                        <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                    </MultiBinding>
+                </TextBlock.Text>
+            </TextBlock>
+            <TextBlock Style="{StaticResource Text.Secondary}" TextWrapping="Wrap" Text="{Binding VinTableDetail}" />
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,24">
+                <TextBlock Style="{StaticResource Text.Secondary}"
+                           Text="{Binding [SelSources], Source={x:Static services:LocalizationService.Instance}}" />
+                <TextBlock Style="{StaticResource Text.Secondary}" Text=": " />
+                <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding VinTable.SourceCount, Mode=OneWay}" />
+                <TextBlock Style="{StaticResource Text.Secondary}" Margin="16,0,0,0"
+                           Text="{Binding [SelRows], Source={x:Static services:LocalizationService.Instance}}" />
+                <TextBlock Style="{StaticResource Text.Secondary}" Text=": " />
+                <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding VinTable.RowCount, Mode=OneWay}" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
