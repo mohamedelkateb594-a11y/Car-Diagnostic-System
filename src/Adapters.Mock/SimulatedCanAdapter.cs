@@ -102,6 +102,14 @@ public static class SimulatedCanAdapter
                 return [0x7F, UdsService.ReadDataByIdentifier, 0x31];
             }
 
+            if (request[0] == UdsService.ReadDtcInformation
+                && request[1] == UdsService.ReportNumberOfDtcByStatusMask)
+            {
+                // The format identifier 01 is simulated test data.
+                var count = uds.DtcRecords.Count(r => (r[3] & request[2]) != 0);
+                return [0x59, 0x01, 0xFF, 0x01, (byte)(count >> 8), (byte)(count & 0xFF)];
+            }
+
             if (request[0] == UdsService.ReadDtcInformation && request[1] == UdsService.ReportDtcByStatusMask)
             {
                 var mask = request[2];
