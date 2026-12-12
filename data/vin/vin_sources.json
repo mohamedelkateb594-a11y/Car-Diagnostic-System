@@ -1,0 +1,49 @@
+{
+  "format_version": 1,
+  "data_version": 1,
+  "status": "no_rows_imported",
+  "note": "Documented VIN sources. No WMI rows have been imported yet, so the application does not name a manufacturer from a VIN. A row may only be added from a source below whose use is data, with its retrieval date.",
+  "sources": [
+    {
+      "key": "nhtsa-vpic-api",
+      "title": "NHTSA vPIC (Product Information Catalog and Vehicle Listing): DecodeWMI and GetWMIsForManufacturer API methods, or the standalone database",
+      "url": "https://vpic.nhtsa.dot.gov/api/Home",
+      "license": "U.S. Government (NHTSA) information built from manufacturer 49 CFR 565 submittals. The API applies automated traffic rate control. No separate licence text was retrieved: the owner must review the terms before commercial distribution.",
+      "license_reviewed": false,
+      "verification": "official",
+      "use": "data",
+      "reviewed_on": "2026-12-12",
+      "notes": "Intended source of WMI rows (manufacturer name per WMI). Coverage is US-oriented. Standalone downloads (SQL Server, PostgreSQL) are announced on https://vpic.nhtsa.dot.gov/about."
+    },
+    {
+      "key": "ecfr-49cfr565",
+      "title": "49 CFR Part 565: Vehicle Identification Number (VIN) Requirements",
+      "url": "https://www.ecfr.gov/current/title-49/subtitle-B/chapter-V/part-565",
+      "license": "U.S. federal regulation text; only facts (length, check digit) are used, no text is copied.",
+      "license_reviewed": false,
+      "verification": "official",
+      "use": "reference_only",
+      "reviewed_on": "2026-12-12",
+      "notes": "Retrieved text confirms: a VIN has 17 characters and includes a check digit. The check-digit weights, the letter values and the model-year code table used by VinDecoder were NOT re-read in this pass; they are covered by tests with a published example VIN only."
+    },
+    {
+      "key": "sae-wmi-assignments",
+      "title": "WMI assignments by SAE International",
+      "license": "Owned by the registry holder. Commercial terms not reviewed. No bulk copying of the registry.",
+      "license_reviewed": false,
+      "verification": "standard",
+      "use": "reference_only",
+      "notes": "The vPIC portal states that WMIs are assigned to a manufacturer by SAE and referenced in vPIC. Not consulted directly."
+    },
+    {
+      "key": "iso-3779",
+      "title": "ISO 3779: Road vehicles, Vehicle identification number (VIN), Content and structure",
+      "license": "ISO copyright. Not read (paid standard); no text used.",
+      "license_reviewed": false,
+      "verification": "standard",
+      "use": "reference_only",
+      "notes": "Named only because the VIN layout (WMI, descriptor, indicator sections) follows it. Nothing in this project is derived from its text."
+    }
+  ],
+  "wmi": []
+}
