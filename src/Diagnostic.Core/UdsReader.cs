@@ -24,6 +24,10 @@ public sealed class UdsReader
             response => UdsParser.ParseDataByIdentifier(response, identifier),
             ct);
 
+    /// <summary>Number of trouble codes that match the status mask, without reading the codes.</summary>
+    public Task<OperationResult<UdsDtcCount>> CountDtcsByStatusMaskAsync(byte statusMask, CancellationToken ct) =>
+        ExchangeAsync(UdsRequest.CountDtcsByStatusMask(statusMask), UdsParser.ParseDtcCountByStatusMask, ct);
+
     public Task<OperationResult<IReadOnlyList<UdsDtc>>> ReadDtcsByStatusMaskAsync(
         byte statusMask, CancellationToken ct) =>
         ExchangeAsync(UdsRequest.ReadDtcsByStatusMask(statusMask), UdsParser.ParseDtcsByStatusMask, ct);
