@@ -48,6 +48,11 @@ public sealed class VciConnectionManager : IAsyncDisposable
     public Task<OperationResult<bool>> DisconnectAsync(CancellationToken ct) =>
         RunExclusiveAsync(DisconnectCoreAsync, ct);
 
+    /// <summary>
+    /// The adapter gets <see cref="DiagnosticOptions.RequestTimeout"/> for the first reply. The Core itself
+    /// waits that long plus <see cref="DiagnosticOptions.ResponsePendingWait"/> (an ECU may answer
+    /// "response pending" first) plus the grace period, so a hung adapter is still released.
+    /// </summary>
     internal Task<OperationResult<byte[]>> SendAsync(byte[] request, long generation, CancellationToken ct) =>
         RunExclusiveAsync(
             async token =>
@@ -64,7 +69,7 @@ public sealed class VciConnectionManager : IAsyncDisposable
 
                 return await AdapterGuard.ExecuteAsync(
                     t => _adapter.SendAsync(request, _options.RequestTimeout, t),
-                    _options.RequestTimeout + _options.AdapterGracePeriod,
+                    _options.RequestTimeout + _options.ResponsePendingWait + _options.AdapterGracePeriod,
                     Time,
                     _simulated,
                     token).ConfigureAwait(false);
