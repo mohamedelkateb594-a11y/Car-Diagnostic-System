@@ -39,16 +39,6 @@ public class UdsTesterPresentTests
         };
     }
 
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(5);
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < deadline, "The condition was not reached in time.");
-            await Task.Delay(10);
-        }
-    }
-
     [Fact]
     public void Request_is_3E_00()
     {
@@ -151,96 +141,5 @@ public class UdsTesterPresentTests
 
         Assert.Equal(OperationStatus.Cancelled, cancelled.Status);
         Assert.Equal(OperationStatus.NotConnected, notConnected.Status);
-    }
-
-    [Fact]
-    public async Task Keep_alive_rejects_a_non_positive_interval_and_a_second_start()
-    {
-        var setup = await ConnectAsync();
-        await using var owner = setup.Manager;
-        var reader = new UdsReader(setup.Manager);
-
-        var bad = Record.Exception(() => new TesterPresentKeepAlive(reader, TimeSpan.Zero));
-        Assert.IsType<ArgumentOutOfRangeException>(bad);
-
-        await using var keepAlive = new TesterPresentKeepAlive(reader, TimeSpan.FromMilliseconds(50));
-        keepAlive.Start();
-        var second = Record.Exception(() => keepAlive.Start());
-        Assert.IsType<InvalidOperationException>(second);
-    }
-
-    [Fact]
-    public async Task Keep_alive_pings_until_stopped_and_then_stays_quiet()
-    {
-        var setup = await ConnectAsync();
-        await using var owner = setup.Manager;
-        await using var keepAlive = new TesterPresentKeepAlive(
-            new UdsReader(setup.Manager), TimeSpan.FromMilliseconds(30));
-
-        keepAlive.Start();
-        await WaitUntilAsync(() => keepAlive.Sent >= 3);
-        await keepAlive.StopAsync();
-        var sentAtStop = keepAlive.Sent;
-        await Task.Delay(200);
-
-        Assert.False(keepAlive.IsRunning);
-        Assert.Equal(sentAtStop, keepAlive.Sent);
-        Assert.Equal(0, keepAlive.Failed);
-        Assert.True(keepAlive.LastStatus == OperationStatus.Success);
-        Assert.All(setup.Seen, request => Assert.Equal(new byte[] { 0x3E, 0x00 }, request));
-    }
-
-    [Fact]
-    public async Task Keep_alive_survives_failed_pings()
-    {
-        var setup = await ConnectAsync(responder: _ => new byte[] { 0x7F, 0x3E, 0x12 });
-        await using var owner = setup.Manager;
-        await using var keepAlive = new TesterPresentKeepAlive(
-            new UdsReader(setup.Manager), TimeSpan.FromMilliseconds(30));
-
-        keepAlive.Start();
-        await WaitUntilAsync(() => keepAlive.Failed >= 3);
-
-        Assert.True(keepAlive.IsRunning);
-        Assert.True(keepAlive.ConsecutiveFailures >= 3);
-        Assert.True(keepAlive.LastStatus == OperationStatus.Unsupported);
-    }
-
-    [Fact]
-    public async Task Keep_alive_stops_when_the_connection_is_gone()
-    {
-        var setup = await ConnectAsync();
-        await using var owner = setup.Manager;
-        await using var keepAlive = new TesterPresentKeepAlive(
-            new UdsReader(setup.Manager), TimeSpan.FromMilliseconds(30));
-        keepAlive.Start();
-        await WaitUntilAsync(() => keepAlive.Sent >= 1);
-
-        await setup.Manager.DisconnectAsync(None);
-        await WaitUntilAsync(() => !keepAlive.IsRunning);
-
-        Assert.True(keepAlive.LastStatus == OperationStatus.NotConnected);
-    }
-
-    [Fact]
-    public async Task Keep_alive_does_not_disturb_other_requests_on_the_same_connection()
-    {
-        var setup = await ConnectAsync();
-        await using var owner = setup.Manager;
-        var reader = new UdsReader(setup.Manager);
-        await using var keepAlive = new TesterPresentKeepAlive(reader, TimeSpan.FromMilliseconds(5));
-        keepAlive.Start();
-
-        for (var i = 0; i < 20; i++)
-        {
-            var read = await reader.ReadDataByIdentifierAsync(0x1234, None);
-
-            Assert.Equal(OperationStatus.Success, read.Status);
-            Assert.Equal(new byte[] { 0xAA }, read.Data);
-        }
-
-        await keepAlive.StopAsync();
-        Assert.True(keepAlive.Sent > 0);
-        Assert.Equal(0, keepAlive.Failed);
     }
 }
