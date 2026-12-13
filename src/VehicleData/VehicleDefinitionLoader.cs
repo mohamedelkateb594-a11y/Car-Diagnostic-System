@@ -275,9 +275,15 @@ public static class VehicleDefinitionLoader
             if (d.NumBytes is null or < 1 or > 4) { Err($"{w}: bad num_bytes"); ok = false; }
             if (string.IsNullOrWhiteSpace(d.Name)) { Err($"{w}: missing name"); ok = false; }
             if (!IsSafeFormula(d.Formula)) { Err($"{w}: bad formula"); ok = false; }
+            // The defined range is optional, but never half given and never inverted.
+            if ((d.MinValue is null) != (d.MaxValue is null)) { Err($"{w}: min_value and max_value must be given together"); ok = false; }
+            else if (d.MinValue is double lowest && d.MaxValue is double highest && lowest > highest) { Err($"{w}: min_value is greater than max_value"); ok = false; }
             if (!SourceOk(d.Source, w)) ok = false;
             if (ok && !seenPids.Add($"{d.Service}/{d.Pid}")) { Err($"{w}: duplicate pid"); ok = false; }
-            if (ok) pids.Add(new PidRow(d.Service!.Value, d.Pid!.Value, d.Name!, d.Unit, d.Formula!, d.Source!));
+            if (ok)
+                pids.Add(new PidRow(
+                    d.Service!.Value, d.Pid!.Value, d.Name!, d.Unit, d.Formula!, d.Source!,
+                    d.NumBytes!.Value, d.MinValue, d.MaxValue));
         }
 
         // ---- global DIDs and services (validated and counted; they are not tied to an ECU) ----
