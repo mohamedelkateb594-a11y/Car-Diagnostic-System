@@ -1,15 +1,26 @@
+using System.Globalization;
 using Contracts;
 
 namespace VehicleData;
 
-/// <param name="Manufacturer">Row from the documented WMI table, or null when the table is missing or has no row for this WMI.</param>
-/// <param name="ManufacturerTableLoaded">False when no WMI table was supplied: the UI must not imply the make is unknown or known.</param>
-public sealed record VinLookup(VinInfo Vin, WmiEntry? Manufacturer, bool ManufacturerTableLoaded);
+/// <summary>
+/// Which definition data the application is using. The row counts and the per-source verification let a screen show
+/// how much of it is documented and how much is sample data.
+/// </summary>
+public sealed record VehicleDataInfo(
+    int DataVersion,
+    DateTimeOffset? GeneratedAtUtc,
+    string ContentSha256,
+    bool ContainsSampleData,
+    IReadOnlyDictionary<string, int> RowCounts,
+    IReadOnlyList<DataSourceRecord> Sources);
 
 /// <summary>
-/// UI-facing queries over the vehicle definitions: make, model, year and engine lists, vehicle search, VIN check and
-/// trouble code search. Every method returns an <see cref="OperationResult{T}"/> and never throws for missing data or
-/// bad input. Codes: DATA_NOT_LOADED, INVALID_ARGUMENT, INVALID_VIN. The results describe definitions, not a connected vehicle.
+/// Stable, UI-facing API over the vehicle definition data (VehicleDataService): make, model, year and engine
+/// lists, vehicle, ECU, PID, DTC and VIN queries. Every method returns an <see cref="OperationResult{T}"/> and never
+/// throws for missing data or bad input. Error codes: DATA_NOT_LOADED, INVALID_ARGUMENT, INVALID_VIN, INVALID_DTC,
+/// PID_UNKNOWN, PID_WRONG_LENGTH, PID_FORMULA_FAILED, SOURCE_UNKNOWN. The results describe definitions, not a
+/// connected vehicle.
 /// </summary>
 public sealed class VehicleSelectionService
 {
@@ -24,6 +35,8 @@ public sealed class VehicleSelectionService
         _data = data;
         _wmi = wmiRegistry;
     }
+
+    // ---- vehicle ----
 
     public Task<OperationResult<IReadOnlyList<string>>> GetMakesAsync(CancellationToken ct) =>
         ReadAsync(reader => reader.GetMakesAsync(ct));
@@ -62,15 +75,103 @@ public sealed class VehicleSelectionService
         string? make, string? model, int? year, string? engine, CancellationToken ct) =>
         ReadAsync(reader => reader.SearchAsync(make, model, year, engine, ct));
 
+    // ---- ECU ----
+
     /// <summary>
-    /// Offline VIN check. Works without loaded data. Model years are candidates only; the user must confirm one.
+    /// ECU definitions by text (name, protocol, CAN id) and/or vehicle. Generic OBD-II ECUs apply to any OBD-II vehicle
+    /// (<see cref="EcuSearchHit.VehicleDefinitionId"/> is null); vehicle-specific ones are returned only for a matching vehicle.
     /// </summary>
-    public OperationResult<VinLookup> DecodeVin(string? vin, int? latestYear = null)
+    public OperationResult<IReadOnlyList<EcuSearchHit>> SearchEcus(
+        string? text, string? make = null, string? model = null, int? year = null, string? engine = null, int limit = 50)
     {
-        var info = VinDecoder.Decode(vin, latestYear);
-        if (info is null)
-            return Fail<VinLookup>("INVALID_VIN", "A VIN has 17 characters: digits and letters except I, O and Q.");
-        return Ok(new VinLookup(info, _wmi?.Lookup(info.Wmi), _wmi is not null));
+        var definitions = _data.Definitions;
+        if (definitions is null)
+            return Fail<IReadOnlyList<EcuSearchHit>>("DATA_NOT_LOADED", "Vehicle data is not loaded.");
+        if (limit <= 0)
+            return Fail<IReadOnlyList<EcuSearchHit>>("INVALID_ARGUMENT", "limit must be greater than zero.");
+        return Ok(definitions.SearchEcus(text, make, model, year, engine, limit));
+    }
+
+    /// <summary>ECU definitions of one vehicle definition (id from <see cref="SearchVehiclesAsync"/>).</summary>
+    public async Task<OperationResult<IReadOnlyList<EcuInfo>>> GetEcusForVehicleAsync(
+        string? vehicleDefinitionId, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(vehicleDefinitionId))
+            return Fail<IReadOnlyList<EcuInfo>>("INVALID_ARGUMENT", "A vehicle definition id is required.");
+        string id = vehicleDefinitionId;
+        return await ReadAsync(reader => reader.GetEcusAsync(id, ct)).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Parameters (PIDs with unit, formula and defined range; DIDs) of one ECU definition (id from <see cref="SearchEcus"/>
+    /// or <see cref="GetEcusForVehicleAsync"/>).
+    /// </summary>
+    public async Task<OperationResult<IReadOnlyList<ParameterInfo>>> GetParametersAsync(
+        string? ecuDefinitionId, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(ecuDefinitionId))
+            return Fail<IReadOnlyList<ParameterInfo>>("INVALID_ARGUMENT", "An ECU definition id is required.");
+        string id = ecuDefinitionId;
+        return await ReadAsync(reader => reader.GetParametersAsync(id, ct)).ConfigureAwait(false);
+    }
+
+    // ---- PID ----
+
+    public OperationResult<IReadOnlyList<PidDefinition>> ListPids(string? text = null)
+    {
+        var definitions = _data.Definitions;
+        return definitions is null
+            ? Fail<IReadOnlyList<PidDefinition>>("DATA_NOT_LOADED", "Vehicle data is not loaded.")
+            : Ok(definitions.List(text));
+    }
+
+    public OperationResult<PidDefinition> FindPid(int service, int pid)
+    {
+        var definitions = _data.Definitions;
+        if (definitions is null)
+            return Fail<PidDefinition>("DATA_NOT_LOADED", "Vehicle data is not loaded.");
+        var found = definitions.Find(service, pid);
+        return found is null
+            ? Fail<PidDefinition>("PID_UNKNOWN", "No definition for this PID.")
+            : Ok(found);
+    }
+
+    /// <summary>
+    /// Decodes the raw data bytes of a PID response (after the service and PID echo) with the recorded formula and
+    /// reports whether the value is outside the recorded range. The byte count must match the definition.
+    /// </summary>
+    public OperationResult<PidDecodeResult> DecodePid(int service, int pid, byte[]? data)
+    {
+        var definitions = _data.Definitions;
+        if (definitions is null)
+            return Fail<PidDecodeResult>("DATA_NOT_LOADED", "Vehicle data is not loaded.");
+        if (data is null || data.Length == 0)
+            return Fail<PidDecodeResult>("INVALID_ARGUMENT", "The response data bytes are required.");
+
+        var result = definitions.Decode(service, pid, data);
+        return result.Status switch
+        {
+            PidDecodeStatus.Ok => Ok(result),
+            PidDecodeStatus.UnknownPid => Fail<PidDecodeResult>("PID_UNKNOWN", "No definition for this PID."),
+            PidDecodeStatus.WrongLength => Fail<PidDecodeResult>(
+                "PID_WRONG_LENGTH", "The response has " + data.Length.ToString(CultureInfo.InvariantCulture)
+                + " data bytes; the definition has " + result.Definition!.NumBytes.ToString(CultureInfo.InvariantCulture) + "."),
+            _ => Fail<PidDecodeResult>("PID_FORMULA_FAILED", "The recorded formula could not be evaluated for this response."),
+        };
+    }
+
+    // ---- DTC ----
+
+    /// <summary>
+    /// What a trouble code means: system and scope from the code structure, and the recorded definition with its source.
+    /// <see cref="DtcExplanation.Definition"/> is null when the data has no generic definition for it.
+    /// </summary>
+    public OperationResult<DtcExplanation> ExplainDtc(string? code)
+    {
+        var explanation = _data.Definitions.Explain(code);
+        return explanation is null
+            ? Fail<DtcExplanation>("INVALID_DTC", "Not a trouble code: expected a letter P, B, C or U and four hex digits.")
+            : Ok(explanation);
     }
 
     /// <summary>Search-as-you-type over trouble code definitions (code prefix or description text).</summary>
@@ -82,6 +183,47 @@ public sealed class VehicleSelectionService
         if (limit <= 0)
             return Fail<IReadOnlyList<DtcRecord>>("INVALID_ARGUMENT", "limit must be greater than zero.");
         return Ok(definitions.SearchDtcs(query, limit));
+    }
+
+    // ---- VIN ----
+
+    /// <summary>
+    /// Offline VIN check. Works without loaded data. Model years are candidates only; the user must confirm one.
+    /// </summary>
+    public OperationResult<VinLookup> DecodeVin(string? vin, int? latestYear = null)
+    {
+        var info = VinDecoder.Decode(vin, latestYear);
+        if (info is null)
+            return Fail<VinLookup>("INVALID_VIN", "A VIN has 17 characters: digits and letters except I, O and Q.");
+        return Ok(new VinLookup(info, _wmi?.Lookup(info.Wmi), _wmi is not null));
+    }
+
+    // ---- data and sources ----
+
+    /// <summary>Version, integrity hash, row counts and sources (with licence and verification) of the loaded data.</summary>
+    public OperationResult<VehicleDataInfo> GetDataInfo()
+    {
+        var definitions = _data.Definitions;
+        if (definitions is null)
+            return Fail<VehicleDataInfo>("DATA_NOT_LOADED", "Vehicle data is not loaded.");
+        return Ok(new VehicleDataInfo(
+            definitions.DataVersion,
+            definitions.GeneratedAtUtc,
+            definitions.ContentSha256,
+            definitions.ContainsSampleData,
+            definitions.RowCounts,
+            definitions.Sources.Values.OrderBy(s => s.SourceId, StringComparer.Ordinal).ToList()));
+    }
+
+    public async Task<OperationResult<DataSourceRecord>> GetSourceAsync(string? sourceId, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(sourceId))
+            return Fail<DataSourceRecord>("INVALID_ARGUMENT", "A source id is required.");
+        var reader = _data.Reader;
+        if (reader is null)
+            return Fail<DataSourceRecord>("DATA_NOT_LOADED", "Vehicle data is not loaded.");
+        var source = await reader.GetSourceAsync(sourceId, ct).ConfigureAwait(false);
+        return source is null ? Fail<DataSourceRecord>("SOURCE_UNKNOWN", "No such source.") : Ok(source);
     }
 
     private async Task<OperationResult<T>> ReadAsync<T>(Func<IVehicleDefinitionReader, Task<T>> query)

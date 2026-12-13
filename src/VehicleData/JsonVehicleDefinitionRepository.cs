@@ -138,7 +138,10 @@ public sealed class JsonVehicleDefinitionRepository : IVehicleDefinitionReader
                     Description: null,
                     DecodeFormula: pid.Formula,
                     Applicability: SupportLevel.Unknown,
-                    SourceId: pid.SourceKey));
+                    SourceId: pid.SourceKey,
+                    MinValue: pid.MinValue,
+                    MaxValue: pid.MaxValue,
+                    ByteLength: pid.NumBytes));
             }
         }
 
