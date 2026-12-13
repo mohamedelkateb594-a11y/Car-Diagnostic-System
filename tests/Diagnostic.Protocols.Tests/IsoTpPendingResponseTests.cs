@@ -42,7 +42,7 @@ public class IsoTpPendingResponseTests
     public async Task Pending_without_final_response_times_out_and_keeps_the_reply()
     {
         var channel = new ScriptedChannel([0x03, 0x7F, 0x22, 0x78]);
-        var transport = new IsoTpTransport(channel, Options);
+        var transport = new IsoTpTransport(channel, Options with { PendingResponseTimeout = Short });
 
         var result = await transport.ExchangeAsync([0x22, 0x12, 0x34], Short, CancellationToken.None);
 
