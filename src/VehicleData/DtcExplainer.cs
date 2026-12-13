@@ -39,6 +39,8 @@ public enum DtcSubsystem
 /// from the structure of the code. <see cref="Definition"/> is the text recorded in the data, with its source; it is
 /// null when the data has no generic definition (never an invented one). It is a definition, not a diagnosis.
 /// </summary>
+/// <param name="DefinitionDataLoaded">False when no definition data was available, so a null definition means
+/// "could not look it up", not "no definition exists".</param>
 public sealed record DtcExplanation(
     string Code,
     DtcSystem System,
@@ -46,7 +48,8 @@ public sealed record DtcExplanation(
     DtcSubsystem? Subsystem,
     string? Definition,
     string? DefinitionSourceId,
-    VerificationLevel? DefinitionVerification);
+    VerificationLevel? DefinitionVerification,
+    bool DefinitionDataLoaded);
 
 /// <summary>
 /// Explains a trouble code: the system and scope encoded in the code (SAE J2012 layout as commonly published; not
@@ -84,7 +87,8 @@ public static class DtcExplainer
             subsystem,
             row?.Description,
             row?.SourceKey,
-            row is null ? null : definitions!.Sources[row.SourceKey].Verification);
+            row is null ? null : definitions!.Sources[row.SourceKey].Verification,
+            definitions is not null);
     }
 
     private static DtcScope ScopeOf(char system, char digit, char third) => digit switch
