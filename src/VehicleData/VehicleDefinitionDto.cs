@@ -90,6 +90,8 @@ internal sealed class PidDto
     [JsonPropertyName("num_bytes")] public int? NumBytes { get; set; }
     [JsonPropertyName("formula")] public string? Formula { get; set; }
     [JsonPropertyName("unit")] public string? Unit { get; set; }
+    [JsonPropertyName("min_value")] public double? MinValue { get; set; }
+    [JsonPropertyName("max_value")] public double? MaxValue { get; set; }
     [JsonPropertyName("source")] public string? Source { get; set; }
 }
 
