@@ -1,6 +1,6 @@
 # Protocol definition sources and licences
 
-Consulted 2026-11-27, 2026-11-28, 2026-11-30, 2026-12-11 and 2026-12-12. Nothing here has been verified against real hardware. Only the 29-bit identifiers were checked against a standard text (an old edition, see below). Of the UDS `59 01` response, only three DTC format identifier values were checked against a standards-body document (AUTOSAR, not ISO); see "Verification status of UDS `59 01`" below.
+Consulted 2026-11-27, 2026-11-28, 2026-11-30, 2026-12-11, 2026-12-12 and 2026-12-13. Nothing here has been verified against real hardware. Only the 29-bit identifiers were checked against a standard text (an old edition, see below). Of the UDS `59 01` response, only three DTC format identifier values were checked against a standards-body document (AUTOSAR, not ISO); see "Verification status of UDS `59 01`" below.
 
 | Items | Source | Licence |
 | --- | --- | --- |
@@ -17,6 +17,7 @@ Consulted 2026-11-27, 2026-11-28, 2026-11-30, 2026-12-11 and 2026-12-12. Nothing
 | `59 01` response fields: availability mask, DTC format identifier (0 to 4 defined), 16-bit count (consulted 2026-12-12) | [py-uds knowledge base: services](https://uds.readthedocs.io/en/latest/pages/knowledge_base/service.html); facts only, no text or code copied | Licence not checked |
 | `59 01` DTC format identifier values 0x00 saeJ2012_da, 0x01 iso14229_1, 0x03 iso11992_4, section 7.6.2.8.6.1 "SF 0x01 – reportNumberOfDTCByStatusMask" (consulted 2026-12-12; only part of the document was read) | [AUTOSAR Specification of Diagnostics, R22-11 (AP)](https://www.autosar.org/fileadmin/standards/R22-11/AP/AUTOSAR_SWS_Diagnostics.pdf); a standards-body document that maps to the ISO values, not the ISO text itself; facts only, no text copied | Licence not checked |
 | Response code 0x78 (response pending): the client keeps waiting, bounded by an overall request timeout | [udsoncan client documentation](https://udsoncan.readthedocs.io/en/v1.17.1/udsoncan/client.html); no code copied | MIT |
+| TesterPresent (consulted 2026-12-13): request SID 0x3E, response SID 0x7E; sub-function is one byte: bit 7 suppressPosRspMsgIndicationBit (1 = suppress the positive response), bits 6-0 zeroSubFunction where only 0x00 is defined and 0x01-0x7F are reserved; the positive response echoes the sub-function; the service performs no diagnostic action and any diagnostic request restarts the server's S3 timer (fetch-tool summaries of the py-uds page; the Wikipedia page only names the service and says servers must not leave their current diagnostic session) | [py-uds knowledge base: services](https://uds.readthedocs.io/en/latest/pages/knowledge_base/service.html); [Wikipedia: Unified Diagnostic Services](https://en.wikipedia.org/wiki/Unified_Diagnostic_Services); facts only, no text or code copied | py-uds licence not checked; Wikipedia CC BY-SA 4.0 |
 | 11-bit OBD-II identifiers (functional 7DF, physical 7E0 to 7E7, responses 7E8 to 7EF, response = request + 8) and padding byte CC (consulted 2026-11-30) | [Wikipedia: OBD-II PIDs](https://en.wikipedia.org/wiki/OBD-II_PIDs) | CC BY-SA 4.0 |
 | 29-bit OBD-II identifiers (functional 18DB33F1, physical request 18DAxxF1, response 18DAF1xx) (consulted 2026-12-11) | [ISO 15765-4:2005](https://law.resource.org/pub/us/cfr/ibr/inc/iso/iso.15765-4.2005.pdf), 6.3.2.3, public copy; newer editions exist and were not checked | ISO copyright; identifier values used as facts, no text copied |
 
@@ -52,6 +53,7 @@ A positive result in simulated tests only shows that the parser matches the simu
 
 - PIDs 07, 08, 09, 3D, 3E, 3F, 48 to 4C and 4E: the formula cells read as empty in the consulted text, so no formula is assumed.
 - Permanent DTCs (service 0A): the consulted text names the service but gives no response format.
+- TesterPresent with the suppress-positive-response bit set (`3E 80`): the transport expects one reply to every request, so this variant is not offered.
 
 ## Assumptions not confirmed by the sources above
 
@@ -72,3 +74,5 @@ Each is marked in code or listed here and must be confirmed with real hardware:
 - ECU information: response code 31 to service 22 means that the ECU does not offer the identifier.
 - ECU information: identifier data is shown as text only when it is printable ASCII, because the sources give no encoding.
 - Service 09 PIDs 04 and 0A may carry a leading item count byte. An ECU name with 00 bytes inside it is not decoded.
+- TesterPresent: the answer to `3E 00` must be exactly `7E 00`; anything else is `InvalidResponse`. Not verified against ISO 14229-1 or real hardware.
+- TesterPresent keep-alive: the ECU's session timeout (S3server) was not verified, so the ping interval is chosen by the caller and there is no built-in default. Whether a ping is needed at all depends on a diagnostic session being active; session control is not implemented, so the keep-alive only proves that the ECU still answers.
