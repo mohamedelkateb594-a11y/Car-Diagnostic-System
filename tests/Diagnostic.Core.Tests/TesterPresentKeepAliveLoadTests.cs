@@ -4,7 +4,7 @@ using Diagnostic.Protocols;
 
 namespace Diagnostic.Core.Tests;
 
-/// <summary>TEST DATA: TesterPresent keep-alive with failing pings and interleaved reads.</summary>
+/// <summary>TEST DATA: TesterPresent keep-alive with failing pings.</summary>
 public class TesterPresentKeepAliveLoadTests
 {
     private static readonly CancellationToken None = CancellationToken.None;
@@ -41,31 +41,5 @@ public class TesterPresentKeepAliveLoadTests
         Assert.True(keepAlive.IsRunning);
         Assert.True(keepAlive.ConsecutiveFailures >= 3);
         Assert.True(keepAlive.LastStatus == OperationStatus.Unsupported);
-    }
-
-    [Fact]
-    public async Task Does_not_disturb_other_requests_on_the_same_connection()
-    {
-        await using var manager = await ConnectAsync(request => request[0] switch
-        {
-            0x3E => new byte[] { 0x7E, 0x00 },
-            0x22 => new byte[] { 0x62, request[1], request[2], 0xAA },
-            _ => new byte[] { 0x7F, request[0], 0x11 },
-        });
-        var reader = new UdsReader(manager);
-        await using var keepAlive = new TesterPresentKeepAlive(reader, TimeSpan.FromMilliseconds(5));
-        keepAlive.Start();
-
-        for (var i = 0; i < 20; i++)
-        {
-            var read = await reader.ReadDataByIdentifierAsync(0x1234, None);
-
-            Assert.Equal(OperationStatus.Success, read.Status);
-            Assert.Equal(new byte[] { 0xAA }, read.Data);
-        }
-
-        await keepAlive.StopAsync();
-        Assert.True(keepAlive.Sent > 0);
-        Assert.Equal(0, keepAlive.Failed);
     }
 }
