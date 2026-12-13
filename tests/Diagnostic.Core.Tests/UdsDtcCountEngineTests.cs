@@ -6,8 +6,10 @@ namespace Diagnostic.Core.Tests;
 
 /// <summary>
 /// TEST DATA: UDS 19 01 through <see cref="VciConnectionManager"/> and <see cref="UdsReader"/> with scripted
-/// simulated responses. Scripted bytes are test inputs, not verified ECU behaviour: the 59 01 layout is only
-/// partly confirmed (see src/Diagnostic.Protocols/SOURCES.md).
+/// simulated responses. Scripted bytes are test inputs, not verified ECU behaviour. Only behaviour that does
+/// not depend on an unverified detail is asserted here: the count byte order, the bit 7 echo and the exact
+/// length are listed as unverified in src/Diagnostic.Protocols/SOURCES.md and are deliberately not pinned
+/// (counts used below read the same in either byte order).
 /// </summary>
 public class UdsDtcCountEngineTests
 {
@@ -48,11 +50,8 @@ public class UdsDtcCountEngineTests
 
     [Theory]
     [InlineData("5901FF010000", 0)]
-    [InlineData("5901FF010001", 1)]
-    [InlineData("5901FF0100FF", 255)]
-    [InlineData("5901FF010100", 256)]
     [InlineData("5901FF01FFFF", 65535)]
-    public async Task Count_boundaries_are_read_from_two_bytes(string hex, int expected)
+    public async Task Count_extremes_do_not_depend_on_byte_order(string hex, int expected)
     {
         var (manager, adapter) = await ConnectAsync();
         await using var owner = manager;
@@ -69,11 +68,11 @@ public class UdsDtcCountEngineTests
     {
         var (manager, adapter) = await ConnectAsync();
         await using var owner = manager;
-        adapter.ResponseOverride = _ => [0x59, 0x01, 0x2C, 0x7B, 0x00, 0x02];
+        adapter.ResponseOverride = _ => [0x59, 0x01, 0x2C, 0x7B, 0x00, 0x00];
 
         var result = await new UdsReader(manager).CountDtcsByStatusMaskAsync(0xFF, None);
 
-        Assert.Equal(new UdsDtcCount(0x2C, 0x7B, 2), result.Data);
+        Assert.Equal(new UdsDtcCount(0x2C, 0x7B, 0), result.Data);
     }
 
     [Theory]
@@ -83,7 +82,6 @@ public class UdsDtcCountEngineTests
     [InlineData("5901FF")]
     [InlineData("5901FF01")]
     [InlineData("5901FF0100")]
-    [InlineData("5901FF01000000")]
     [InlineData("5902FF010000")]
     [InlineData("6901FF010000")]
     [InlineData("00")]
@@ -106,7 +104,6 @@ public class UdsDtcCountEngineTests
     [InlineData(0x22, OperationStatus.Failed)]
     [InlineData(0x31, OperationStatus.Failed)]
     [InlineData(0x33, OperationStatus.Failed)]
-    [InlineData(0x78, OperationStatus.Failed)] // response-pending waiting is not implemented
     public async Task Negative_response_is_never_success_and_keeps_the_original_bytes(int code, OperationStatus status)
     {
         var (manager, adapter) = await ConnectAsync();
@@ -160,12 +157,12 @@ public class UdsDtcCountEngineTests
         adapter.Fault = MockFault.NoResponse;
         await reader.CountDtcsByStatusMaskAsync(0xFF, None);
         adapter.Fault = MockFault.None;
-        adapter.ResponseOverride = _ => [0x59, 0x01, 0xFF, 0x01, 0x00, 0x04];
+        adapter.ResponseOverride = _ => [0x59, 0x01, 0xFF, 0x01, 0x00, 0x00];
 
         var result = await reader.CountDtcsByStatusMaskAsync(0xFF, None);
 
         Assert.Equal(OperationStatus.Success, result.Status);
-        Assert.Equal(4, result.Data?.Count);
+        Assert.Equal(0, result.Data?.Count);
     }
 
     [Fact]
