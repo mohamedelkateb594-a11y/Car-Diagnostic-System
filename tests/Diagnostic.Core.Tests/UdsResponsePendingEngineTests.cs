@@ -16,31 +16,31 @@ public class UdsResponsePendingEngineTests
     private static readonly byte[] Final = [0x06, 0x62, 0x12, 0x34, 0x53, 0x49, 0x4D];
 
     private static async Task<VciConnectionManager> ConnectAsync(
-        (int DelayMs, byte[] Data)[] script, DiagnosticOptions options)
+        DiagnosticOptions options, IsoTpOptions isoTp, params (int DelayMs, byte[] Data)[] script)
     {
         var channel = new TimedChannel(script);
         var info = new AdapterInfo(
             "pending-test", "SIMULATED pending test", "Simulated", "MockVCI", "sim-1.0", ["SIMULATED-UDS"]);
-        var adapter = new IsoTpVciAdapter(
-            info,
-            () => channel,
-            new IsoTpOptions(0x100, 0x200, false)
-            {
-                PendingResponseTimeout = TimeSpan.FromSeconds(2),
-                MaxPendingWait = TimeSpan.FromSeconds(5),
-            },
-            isSimulated: true);
+        var adapter = new IsoTpVciAdapter(info, () => channel, isoTp, isSimulated: true);
         var manager = new VciConnectionManager(adapter, options);
         var connected = await manager.ConnectAsync("pending-test", None);
         Assert.Equal(OperationStatus.Success, connected.Status);
         return manager;
     }
 
+    private static IsoTpOptions Iso(TimeSpan pendingTimeout) =>
+        new(0x100, 0x200, false)
+        {
+            PendingResponseTimeout = pendingTimeout,
+            MaxPendingWait = TimeSpan.FromSeconds(5),
+        };
+
     [Fact]
     public async Task Read_succeeds_when_the_final_reply_follows_pending_replies_after_the_request_timeout()
     {
         var options = new DiagnosticOptions { RequestTimeout = TimeSpan.FromMilliseconds(300) };
-        await using var manager = await ConnectAsync([(100, Pending), (400, Pending), (800, Final)], options);
+        await using var manager = await ConnectAsync(
+            options, Iso(TimeSpan.FromSeconds(2)), (100, Pending), (400, Pending), (800, Final));
 
         var result = await new UdsReader(manager).ReadDataByIdentifierAsync(0x1234, None);
 
@@ -53,17 +53,7 @@ public class UdsResponsePendingEngineTests
     public async Task Read_times_out_when_the_ecu_stays_pending_and_then_silent()
     {
         var options = new DiagnosticOptions { RequestTimeout = TimeSpan.FromMilliseconds(200) };
-        var channel = new TimedChannel((50, Pending));
-        var info = new AdapterInfo(
-            "pending-test", "SIMULATED pending test", "Simulated", "MockVCI", "sim-1.0", ["SIMULATED-UDS"]);
-        await using var manager = new VciConnectionManager(
-            new IsoTpVciAdapter(
-                info,
-                () => channel,
-                new IsoTpOptions(0x100, 0x200, false) { PendingResponseTimeout = TimeSpan.FromMilliseconds(300) },
-                isSimulated: true),
-            options);
-        await manager.ConnectAsync("pending-test", None);
+        await using var manager = await ConnectAsync(options, Iso(TimeSpan.FromMilliseconds(300)), (50, Pending));
 
         var result = await new UdsReader(manager).ReadDataByIdentifierAsync(0x1234, None);
 
@@ -75,7 +65,7 @@ public class UdsResponsePendingEngineTests
     public async Task Cancelling_while_pending_gives_cancelled()
     {
         var options = new DiagnosticOptions { RequestTimeout = TimeSpan.FromSeconds(5) };
-        await using var manager = await ConnectAsync([(50, Pending)], options);
+        await using var manager = await ConnectAsync(options, Iso(TimeSpan.FromSeconds(5)), (50, Pending));
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
 
         var result = await new UdsReader(manager).ReadDataByIdentifierAsync(0x1234, cts.Token);
