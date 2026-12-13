@@ -44,6 +44,9 @@ public sealed record EcuInfo(
     SupportLevel Applicability,
     string SourceId);
 
+/// <param name="MinValue">PID only: lower end of the range the standard defines for the decoded value, when recorded.</param>
+/// <param name="MaxValue">PID only: upper end of that range.</param>
+/// <param name="ByteLength">PID only: number of data bytes of the response.</param>
 public sealed record ParameterInfo(
     string ParameterId,
     string Name,
@@ -51,4 +54,7 @@ public sealed record ParameterInfo(
     string? Description,
     string? DecodeFormula,
     SupportLevel Applicability,
-    string SourceId);
+    string SourceId,
+    double? MinValue = null,
+    double? MaxValue = null,
+    int? ByteLength = null);
