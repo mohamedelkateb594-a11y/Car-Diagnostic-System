@@ -13,7 +13,11 @@ internal sealed record EcuRow(
     long Id, long? VariantId, string Name, string Protocol, string? TxId, string? RxId, string SourceKey,
     IReadOnlyList<ServiceRow> Services, IReadOnlyList<DidRow> Dids);
 
-internal sealed record PidRow(int Service, int Pid, string Name, string? Unit, string Formula, string SourceKey);
+// NumBytes, MinValue and MaxValue come from the data (num_bytes, min_value, max_value); the defaults only serve code
+// that builds a row by hand.
+internal sealed record PidRow(
+    int Service, int Pid, string Name, string? Unit, string Formula, string SourceKey,
+    int NumBytes = 1, double? MinValue = null, double? MaxValue = null);
 
 internal sealed record DtcRow(string Code, string Description, string SourceKey, bool IsGeneric);
 
