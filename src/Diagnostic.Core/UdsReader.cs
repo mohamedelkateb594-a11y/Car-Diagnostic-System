@@ -5,7 +5,7 @@ namespace Diagnostic.Core;
 
 /// <summary>
 /// Read-only UDS requests over the current connection. Not part of the shared contracts.
-/// No session control, security access or state-changing service is offered.
+/// No security access or state-changing service is offered; the only session service is the default session.
 /// </summary>
 public sealed class UdsReader
 {
@@ -31,6 +31,14 @@ public sealed class UdsReader
     public Task<OperationResult<IReadOnlyList<UdsDtc>>> ReadDtcsByStatusMaskAsync(
         byte statusMask, CancellationToken ct) =>
         ExchangeAsync(UdsRequest.ReadDtcsByStatusMask(statusMask), UdsParser.ParseDtcsByStatusMask, ct);
+
+    /// <summary>
+    /// Sends <c>10 01</c> (default session) and returns the timing fields of the answer as received. This can end
+    /// another session the ECU is in, so call it only when that is intended. The result says nothing else about
+    /// the ECU state.
+    /// </summary>
+    public Task<OperationResult<UdsSessionInfo>> StartDefaultSessionAsync(CancellationToken ct) =>
+        ExchangeAsync(UdsSessionControl.StartDefaultSession(), UdsSessionControl.ParseDefaultSessionResponse, ct);
 
     private async Task<OperationResult<T>> ExchangeAsync<T>(
         byte[] request, Func<byte[], ParseResult<T>> parse, CancellationToken ct)
