@@ -31,6 +31,9 @@ public sealed record PidDecodeResult(
 /// <summary>Lookup and decoding of PID definitions (SAE J1979 mode 01 style) from the loaded definition data.</summary>
 public static class PidCatalog
 {
+    // A small tolerance: the recorded maximum of a rounded range (for example 99.2) is a rounded number.
+    private const double RangeTolerance = 0.05;
+
     public static PidDefinition? Find(this VehicleDefinitionSet definitions, int service, int pid)
     {
         ArgumentNullException.ThrowIfNull(definitions);
@@ -72,10 +75,23 @@ public static class PidCatalog
             return new PidDecodeResult(PidDecodeStatus.FormulaFailed, definition, null, false);
         }
 
-        // A small tolerance: the recorded maximum of a rounded range (for example 99.2) is a rounded number.
-        var outside = (definition.DefinedMin is double lo && value < lo - 0.05)
-                      || (definition.DefinedMax is double hi && value > hi + 0.05);
-        return new PidDecodeResult(PidDecodeStatus.Ok, definition, value, outside);
+        return new PidDecodeResult(PidDecodeStatus.Ok, definition, value, definition.IsOutsideDefinedRange(value));
+    }
+
+    /// <summary>
+    /// True when <paramref name="value"/> is outside the recorded range, or is not a finite number. False when no range is
+    /// recorded: nothing can be said then.
+    /// </summary>
+    public static bool IsOutsideDefinedRange(this PidDefinition definition, double value)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        if (double.IsNaN(value) || double.IsInfinity(value))
+        {
+            return true;
+        }
+
+        return (definition.DefinedMin is double lo && value < lo - RangeTolerance)
+               || (definition.DefinedMax is double hi && value > hi + RangeTolerance);
     }
 
     private static PidDefinition ToDefinition(VehicleDefinitionSet set, PidRow row) =>
