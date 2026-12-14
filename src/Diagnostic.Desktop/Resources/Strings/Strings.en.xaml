@@ -84,6 +84,10 @@
     <sys:String x:Key="DtcPending">Pending</sys:String>
     <sys:String x:Key="DtcNone">No fault codes reported by this ECU.</sys:String>
     <sys:String x:Key="DtcRunScanFirst">Run a full scan first so the ECUs that respond can be listed.</sys:String>
+    <sys:String x:Key="DtcDefHint">Descriptions come from the vehicle definition data (confirmed generic codes only); they are not read from the ECU. A code without a confirmed definition has no description.</sys:String>
+    <sys:String x:Key="DtcNoDefinition">No definition</sys:String>
+    <sys:String x:Key="DtcDefUnavailable">Definitions unavailable</sys:String>
+    <sys:String x:Key="DtcSrcEngine">Description from the engine, no source recorded</sys:String>
 
     <sys:String x:Key="LiveStart">Start</sys:String>
     <sys:String x:Key="LiveStop">Stop</sys:String>
