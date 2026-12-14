@@ -24,8 +24,8 @@ internal static class DiagnosticIds
     }
 
     /// <summary>
-    /// Parses "PID:0x0C" (service 1) and "PID:0x02:0x05" (service 2, PID 5), the forms written by
-    /// <see cref="JsonVehicleDefinitionRepository"/>.
+    /// Parses the parameter ids in use: "obd2.01.0C" (the diagnostic engine: service 01, PID 0C) and the forms written by
+    /// <see cref="JsonVehicleDefinitionRepository"/>: "PID:0x0C" (service 1) and "PID:0x02:0x05" (service 2, PID 5).
     /// </summary>
     public static bool TryParsePid(string? id, out int service, out int pid)
     {
@@ -36,7 +36,21 @@ internal static class DiagnosticIds
             return false;
         }
 
-        var parts = id.Trim().Split(':');
+        var text = id.Trim();
+        if (text.StartsWith("obd2.", StringComparison.OrdinalIgnoreCase))
+        {
+            var dotted = text.Split('.');
+            if (dotted.Length == 3 && TryHexByte(dotted[1], out service) && TryHexByte(dotted[2], out pid))
+            {
+                return true;
+            }
+
+            service = 0;
+            pid = 0;
+            return false;
+        }
+
+        var parts = text.Split(':');
         if (parts.Length is < 2 or > 3 || !parts[0].Equals("PID", StringComparison.OrdinalIgnoreCase))
         {
             return false;
