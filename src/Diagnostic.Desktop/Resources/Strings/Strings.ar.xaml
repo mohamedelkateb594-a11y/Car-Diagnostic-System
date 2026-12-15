@@ -88,20 +88,6 @@
     <sys:String x:Key="DtcNoDefinition">لا يوجد تعريف</sys:String>
     <sys:String x:Key="DtcDefUnavailable">التعريفات غير متاحة</sys:String>
     <sys:String x:Key="DtcSrcEngine">وصف من المحرك دون مصدر مسجّل</sys:String>
-    <sys:String x:Key="DtcColSystem">النظام</sys:String>
-    <sys:String x:Key="DtcColState">الحالة المُبلَّغ عنها</sys:String>
-    <sys:String x:Key="DtcStoredCount">الأكواد المخزّنة</sys:String>
-    <sys:String x:Key="DtcPendingCount">الأكواد المعلّقة</sys:String>
-    <sys:String x:Key="DtcNoSeverity">لا تُعرض درجة الخطورة: لا تقدّمها الوحدة ولا بيانات التعريفات. مسح الأكواد غير متاح في هذا الإصدار.</sys:String>
-    <sys:String x:Key="DtcSys_P">نظام الدفع (P)</sys:String>
-    <sys:String x:Key="DtcSys_B">الهيكل (B)</sys:String>
-    <sys:String x:Key="DtcSys_C">الشاسيه (C)</sys:String>
-    <sys:String x:Key="DtcSys_U">الشبكة (U)</sys:String>
-    <sys:String x:Key="DtcSys_Unknown">غير معروف</sys:String>
-    <sys:String x:Key="DtcState_Stored">مخزّن</sys:String>
-    <sys:String x:Key="DtcState_Pending">معلّق</sys:String>
-    <sys:String x:Key="DtcState_StoredPending">مخزّن ومعلّق</sys:String>
-    <sys:String x:Key="DtcState_Unknown">غير مُبلَّغ عنه</sys:String>
 
     <sys:String x:Key="LiveStart">بدء</sys:String>
     <sys:String x:Key="LiveStop">إيقاف</sys:String>
