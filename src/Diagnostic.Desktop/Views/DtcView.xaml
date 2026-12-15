@@ -13,6 +13,9 @@
                            Text="{Binding [SimulatedBadge], Source={x:Static services:LocalizationService.Instance}}" />
             </Border>
 
+            <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,12,0,0" TextWrapping="Wrap"
+                       Text="{Binding [DtcDefHint], Source={x:Static services:LocalizationService.Instance}}" />
+
             <TextBlock Margin="0,12,0,0" TextWrapping="Wrap"
                        Text="{Binding [DtcRunScanFirst], Source={x:Static services:LocalizationService.Instance}}">
                 <TextBlock.Style>
@@ -48,13 +51,54 @@
             <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,0,0,12" TextWrapping="Wrap" Text="{Binding StatusDetail}" />
         </StackPanel>
 
-        <DataGrid Style="{StaticResource Data.Grid}" ItemsSource="{Binding Dtcs}">
+        <DataGrid Style="{StaticResource Data.Grid}" ItemsSource="{Binding Rows}">
             <DataGrid.Columns>
                 <DataGridTextColumn Binding="{Binding Code}" Width="90"
                                     Header="{Binding [DtcCode], Source={x:Static services:LocalizationService.Instance}}" />
-                <!-- The engine returns no DTC descriptions yet (no licensed text source); show a dash, not a guess. -->
-                <DataGridTextColumn Binding="{Binding Description, TargetNullValue=—}" Width="3*"
-                                    Header="{Binding [DtcDescription], Source={x:Static services:LocalizationService.Instance}}" />
+                <!-- The description is the engine's result (filled from the vehicle definition data). A code without a
+                     confirmed definition shows a dash and "No definition", never a guess. -->
+                <DataGridTemplateColumn Width="3*"
+                                        Header="{Binding [DtcDescription], Source={x:Static services:LocalizationService.Instance}}">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="6,2">
+                                <TextBlock TextWrapping="Wrap" Text="{Binding Description}"
+                                           Visibility="{Binding HasDescription, Converter={StaticResource BoolToVis}}" />
+                                <StackPanel Orientation="Horizontal"
+                                            Visibility="{Binding LacksDescription, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="— " />
+                                    <TextBlock>
+                                        <TextBlock.Text>
+                                            <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                                                <Binding Path="MissingKey" />
+                                                <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                                            </MultiBinding>
+                                        </TextBlock.Text>
+                                    </TextBlock>
+                                </StackPanel>
+                            </StackPanel>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Width="2*"
+                                        Header="{Binding [DefSourceLabel], Source={x:Static services:LocalizationService.Instance}}">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="6,2" Visibility="{Binding HasDescription, Converter={StaticResource BoolToVis}}">
+                                <TextBlock TextWrapping="Wrap" Text="{Binding SourceName}"
+                                           Visibility="{Binding HasSourceName, Converter={StaticResource BoolToVis}}" />
+                                <TextBlock TextWrapping="Wrap">
+                                    <TextBlock.Text>
+                                        <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                                            <Binding Path="SourceKey" />
+                                            <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                                        </MultiBinding>
+                                    </TextBlock.Text>
+                                </TextBlock>
+                            </StackPanel>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
                 <DataGridTextColumn Binding="{Binding Status}" Width="*"
                                     Header="{Binding [DtcStatus], Source={x:Static services:LocalizationService.Instance}}" />
                 <DataGridCheckBoxColumn Binding="{Binding IsConfirmed, Mode=OneWay}" Width="90"

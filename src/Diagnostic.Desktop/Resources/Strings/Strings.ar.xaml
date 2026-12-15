@@ -84,6 +84,10 @@
     <sys:String x:Key="DtcPending">معلق</sys:String>
     <sys:String x:Key="DtcNone">لا توجد أكواد أعطال مسجلة في هذه الوحدة.</sys:String>
     <sys:String x:Key="DtcRunScanFirst">شغّل الفحص الشامل أولًا لتظهر الوحدات التي استجابت.</sys:String>
+    <sys:String x:Key="DtcDefHint">الأوصاف من بيانات تعريف السيارات (أكواد عامة مؤكّدة فقط) وليست مقروءة من الوحدة. الكود الذي ليس له تعريف مؤكّد يظهر بلا وصف.</sys:String>
+    <sys:String x:Key="DtcNoDefinition">لا يوجد تعريف</sys:String>
+    <sys:String x:Key="DtcDefUnavailable">التعريفات غير متاحة</sys:String>
+    <sys:String x:Key="DtcSrcEngine">وصف من المحرك دون مصدر مسجّل</sys:String>
 
     <sys:String x:Key="LiveStart">بدء</sys:String>
     <sys:String x:Key="LiveStop">إيقاف</sys:String>

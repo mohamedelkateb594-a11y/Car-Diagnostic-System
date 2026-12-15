@@ -2,21 +2,52 @@ using System.Collections.ObjectModel;
 using Contracts;
 using Diagnostic.Presentation.Mvvm;
 using Microsoft.Extensions.Logging;
+using VehicleData;
 
 namespace Diagnostic.Presentation.ViewModels;
+
+/// <summary>
+/// One trouble code as the DTC screen shows it. The description is whatever the engine returned for the code
+/// (the description service fills it from the vehicle definition data); a code without one shows
+/// <paramref name="MissingKey"/> ("No definition", or "Definitions unavailable" when no definition data is loaded).
+/// <paramref name="SourceName"/> is the data source's own name; <paramref name="SourceKey"/> is a localization key.
+/// </summary>
+public sealed record DtcRow(
+    string Code,
+    string? Description,
+    string? MissingKey,
+    string? SourceName,
+    string? SourceKey,
+    string? Status,
+    bool IsConfirmed,
+    bool IsPending)
+{
+    public bool HasDescription => Description is not null;
+
+    public bool LacksDescription => Description is null;
+
+    public bool HasSourceName => SourceName is not null;
+}
 
 /// <summary>Reads and shows DTCs. Read-only: clearing DTCs is not in the approved contracts.</summary>
 public sealed class DtcViewModel : EcuScopedViewModel
 {
     private readonly IDiagnosticService _diagnostics;
+    private readonly VehicleDataService? _vehicleData;
 
+    /// <param name="vehicleData">
+    /// Used only to name the data source of a description and to tell "no definition" from "no definition data".
+    /// It never supplies a description: those come from the engine's result.
+    /// </param>
     public DtcViewModel(
         IDiagnosticService diagnostics,
         AppSession session,
+        VehicleDataService? vehicleData = null,
         ILogger<DtcViewModel>? logger = null)
         : base(session, logger)
     {
         _diagnostics = diagnostics ?? throw new ArgumentNullException(nameof(diagnostics));
+        _vehicleData = vehicleData;
 
         ReadCommand = Track(new AsyncRelayCommand(
             ReadAsync, () => !IsBusy && Session.IsActive && SelectedEcu is not null));
@@ -24,9 +55,16 @@ public sealed class DtcViewModel : EcuScopedViewModel
 
     public ObservableCollection<DtcRecord> Dtcs { get; } = new();
 
+    /// <summary>The same codes as <see cref="Dtcs"/>, each with its description state and data source.</summary>
+    public ObservableCollection<DtcRow> Rows { get; } = new();
+
     public AsyncRelayCommand ReadCommand { get; }
 
-    protected override void OnEcusRefreshed() => Dtcs.Clear();
+    protected override void OnEcusRefreshed()
+    {
+        Dtcs.Clear();
+        Rows.Clear();
+    }
 
     private Task ReadAsync() => RunBusyAsync(async () =>
     {
@@ -39,11 +77,13 @@ public sealed class DtcViewModel : EcuScopedViewModel
 
         var result = await _diagnostics.ReadDtcsAsync(info.SessionId, ecu.EcuId, CancellationToken.None);
         Dtcs.Clear();
+        Rows.Clear();
         if (IsUsable(result))
         {
             foreach (var dtc in result.Data!)
             {
                 Dtcs.Add(dtc);
+                Rows.Add(await ToRowAsync(dtc));
             }
         }
 
@@ -59,4 +99,41 @@ public sealed class DtcViewModel : EcuScopedViewModel
             SetResultStatus(result);
         }
     });
+
+    private async Task<DtcRow> ToRowAsync(DtcRecord dtc)
+    {
+        var reader = _vehicleData?.Reader;
+
+        if (dtc.Description is null)
+        {
+            return new DtcRow(
+                dtc.Code, null, reader is null ? "DtcDefUnavailable" : "DtcNoDefinition",
+                null, null, dtc.Status, dtc.IsConfirmed, dtc.IsPending);
+        }
+
+        // A description is shown with where it came from. Without a recorded source it is the engine's own text.
+        string? sourceName = null;
+        var sourceKey = "DtcSrcEngine";
+        if (dtc.SourceId is not null)
+        {
+            DataSourceRecord? source = null;
+            if (reader is not null)
+            {
+                try
+                {
+                    source = await reader.GetSourceAsync(dtc.SourceId, CancellationToken.None);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // The source's name is unavailable; its key is still shown.
+                }
+            }
+
+            sourceName = source?.Name ?? dtc.SourceId;
+            sourceKey = source is null ? "DefVerification_Unknown" : $"DefVerification_{source.Verification}";
+        }
+
+        return new DtcRow(
+            dtc.Code, dtc.Description, null, sourceName, sourceKey, dtc.Status, dtc.IsConfirmed, dtc.IsPending);
+    }
 }
