@@ -11,10 +11,6 @@ namespace Diagnostic.Core.Tests;
 /// </summary>
 public class EcuAddressing29BitTests
 {
-    private const uint EcuA = 0x18DAF110;
-    private const uint EcuB = 0x18DAF118;
-    private const uint EcuC = 0x18DAF11A;
-
     private static readonly CancellationToken None = CancellationToken.None;
 
     private static readonly DiagnosticOptions Options = new()
@@ -23,14 +19,15 @@ public class EcuAddressing29BitTests
         RequestTimeout = TimeSpan.FromMilliseconds(300),
     };
 
-    // RPM only (PID 0C), raw 1A F8 = 1726, one stored code P0133.
+    // RPM only (PID 0C), raw 1A F8 = 1726, one stored code P0133. Everything else is rejected with 7F xx 11.
     private static byte[]? Engine(byte[] request) => request switch
     {
         [0x01, 0x00] => [0x41, 0x00, 0x00, 0x10, 0x00, 0x00],
         [0x01, 0x0C] => [0x41, 0x0C, 0x1A, 0xF8],
         [0x03] => [0x43, 0x01, 0x01, 0x33],
         [0x07] => [0x47, 0x00],
-        _ => [0x09, 0x00] == request ? [0x49, 0x00, 0x00, 0x00, 0x00, 0x00] : [0x7F, request[0], 0x11],
+        [0x09, 0x00] => [0x49, 0x00, 0x00, 0x00, 0x00, 0x00],
+        _ => [0x7F, request[0], 0x11],
     };
 
     private static byte[]? Rejecting(byte[] request) => [0x7F, request[0], 0x11];
@@ -40,7 +37,7 @@ public class EcuAddressing29BitTests
     [Fact]
     public async Task Scan_reads_each_29_bit_ecu_and_a_rejecting_or_silent_one_does_not_stop_it()
     {
-        await using var manager = Manager((EcuA, Engine), (EcuB, Rejecting), (EcuC, Silent));
+        await using var manager = Manager((0x18DAF110, Engine), (0x18DAF118, Rejecting), (0x18DAF11A, Silent));
         var service = new DiagnosticService(manager);
         var session = await StartAsync(service);
 
@@ -60,7 +57,7 @@ public class EcuAddressing29BitTests
     [Fact]
     public async Task A_single_29_bit_ecu_can_be_read_alone_for_codes_and_live_data()
     {
-        await using var manager = Manager((EcuA, Engine), (EcuB, Rejecting));
+        await using var manager = Manager((0x18DAF110, Engine), (0x18DAF118, Rejecting));
         var service = new DiagnosticService(manager);
         var session = await StartAsync(service);
 
@@ -75,7 +72,7 @@ public class EcuAddressing29BitTests
     [Fact]
     public async Task A_negative_response_to_live_data_is_never_success_and_has_no_data()
     {
-        await using var manager = Manager((EcuA, Engine), (EcuB, Rejecting));
+        await using var manager = Manager((0x18DAF110, Engine), (0x18DAF118, Rejecting));
         var service = new DiagnosticService(manager);
         var session = await StartAsync(service);
 
@@ -93,7 +90,7 @@ public class EcuAddressing29BitTests
     [InlineData("can:18DA10F1")]
     public async Task An_id_that_is_not_a_29_bit_response_id_is_an_unknown_ecu(string ecuId)
     {
-        await using var manager = Manager((EcuA, Engine));
+        await using var manager = Manager((0x18DAF110, Engine));
         var service = new DiagnosticService(manager);
         var session = await StartAsync(service);
 
@@ -107,7 +104,7 @@ public class EcuAddressing29BitTests
     [Fact]
     public async Task Identification_lists_every_ecu_with_its_own_status_and_invents_nothing()
     {
-        await using var manager = Manager((EcuA, Engine), (EcuB, Rejecting), (EcuC, Silent));
+        await using var manager = Manager((0x18DAF110, Engine), (0x18DAF118, Rejecting), (0x18DAF11A, Silent));
         var service = new DiagnosticService(manager);
         var session = await StartAsync(service);
 
