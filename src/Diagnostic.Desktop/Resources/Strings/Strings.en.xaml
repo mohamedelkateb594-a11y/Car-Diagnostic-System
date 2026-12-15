@@ -88,6 +88,20 @@
     <sys:String x:Key="DtcNoDefinition">No definition</sys:String>
     <sys:String x:Key="DtcDefUnavailable">Definitions unavailable</sys:String>
     <sys:String x:Key="DtcSrcEngine">Description from the engine, no source recorded</sys:String>
+    <sys:String x:Key="DtcColSystem">System</sys:String>
+    <sys:String x:Key="DtcColState">State</sys:String>
+    <sys:String x:Key="DtcStoredCount">Stored codes</sys:String>
+    <sys:String x:Key="DtcPendingCount">Pending codes</sys:String>
+    <sys:String x:Key="DtcNoSeverity">Severity is not shown: neither the ECU nor the definition data provides one. Clearing codes is not available in this version.</sys:String>
+    <sys:String x:Key="DtcSys_P">Powertrain (P)</sys:String>
+    <sys:String x:Key="DtcSys_B">Body (B)</sys:String>
+    <sys:String x:Key="DtcSys_C">Chassis (C)</sys:String>
+    <sys:String x:Key="DtcSys_U">Network (U)</sys:String>
+    <sys:String x:Key="DtcSys_Unknown">Unknown</sys:String>
+    <sys:String x:Key="DtcState_Stored">Stored</sys:String>
+    <sys:String x:Key="DtcState_Pending">Pending</sys:String>
+    <sys:String x:Key="DtcState_StoredPending">Stored and pending</sys:String>
+    <sys:String x:Key="DtcState_Unknown">Not reported</sys:String>
 
     <sys:String x:Key="LiveStart">Start</sys:String>
     <sys:String x:Key="LiveStop">Stop</sys:String>
