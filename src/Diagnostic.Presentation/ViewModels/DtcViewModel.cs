@@ -27,34 +27,6 @@ public sealed record DtcRow(
     public bool LacksDescription => Description is null;
 
     public bool HasSourceName => SourceName is not null;
-
-    /// <summary>
-    /// Localization key of the vehicle system named by the first letter of the code (SAE J2012: P powertrain,
-    /// B body, C chassis, U network). Taken from the code itself; nothing is looked up or guessed.
-    /// </summary>
-    public string SystemKey => Code.Length > 0
-        ? char.ToUpperInvariant(Code[0]) switch
-        {
-            'P' => "DtcSys_P",
-            'B' => "DtcSys_B",
-            'C' => "DtcSys_C",
-            'U' => "DtcSys_U",
-            _ => "DtcSys_Unknown",
-        }
-        : "DtcSys_Unknown";
-
-    /// <summary>
-    /// Localization key of the state the ECU reported: stored (confirmed), pending, or both. A code that is
-    /// neither flagged is "unknown", never assumed to be stored. There is no severity: neither the engine nor the
-    /// definition data carries one, so none is shown.
-    /// </summary>
-    public string StateKey => (IsConfirmed, IsPending) switch
-    {
-        (true, true) => "DtcState_StoredPending",
-        (true, false) => "DtcState_Stored",
-        (false, true) => "DtcState_Pending",
-        _ => "DtcState_Unknown",
-    };
 }
 
 /// <summary>Reads and shows DTCs. Read-only: clearing DTCs is not in the approved contracts.</summary>
@@ -62,8 +34,6 @@ public sealed class DtcViewModel : EcuScopedViewModel
 {
     private readonly IDiagnosticService _diagnostics;
     private readonly VehicleDataService? _vehicleData;
-    private int _storedCount;
-    private int _pendingCount;
 
     /// <param name="vehicleData">
     /// Used only to name the data source of a description and to tell "no definition" from "no definition data".
@@ -88,30 +58,12 @@ public sealed class DtcViewModel : EcuScopedViewModel
     /// <summary>The same codes as <see cref="Dtcs"/>, each with its description state and data source.</summary>
     public ObservableCollection<DtcRow> Rows { get; } = new();
 
-    /// <summary>Codes the ECU reported as stored (confirmed), including those that are also pending.</summary>
-    public int StoredCount
-    {
-        get => _storedCount;
-        private set => SetProperty(ref _storedCount, value);
-    }
-
-    /// <summary>Codes the ECU reported as pending, including those that are also stored.</summary>
-    public int PendingCount
-    {
-        get => _pendingCount;
-        private set => SetProperty(ref _pendingCount, value);
-    }
-
     public AsyncRelayCommand ReadCommand { get; }
 
-    protected override void OnEcusRefreshed() => ClearRows();
-
-    private void ClearRows()
+    protected override void OnEcusRefreshed()
     {
         Dtcs.Clear();
         Rows.Clear();
-        StoredCount = 0;
-        PendingCount = 0;
     }
 
     private Task ReadAsync() => RunBusyAsync(async () =>
@@ -124,7 +76,8 @@ public sealed class DtcViewModel : EcuScopedViewModel
         }
 
         var result = await _diagnostics.ReadDtcsAsync(info.SessionId, ecu.EcuId, CancellationToken.None);
-        ClearRows();
+        Dtcs.Clear();
+        Rows.Clear();
         if (IsUsable(result))
         {
             foreach (var dtc in result.Data!)
@@ -132,9 +85,6 @@ public sealed class DtcViewModel : EcuScopedViewModel
                 Dtcs.Add(dtc);
                 Rows.Add(await ToRowAsync(dtc));
             }
-
-            StoredCount = Rows.Count(row => row.IsConfirmed);
-            PendingCount = Rows.Count(row => row.IsPending);
         }
 
         // "No codes" is claimed only for a complete Success. An empty list with PartialSuccess
