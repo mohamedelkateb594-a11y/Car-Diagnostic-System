@@ -28,6 +28,12 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VehicleData", "src\VehicleD
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VehicleData.Tests", "tests\VehicleData.Tests\VehicleData.Tests.csproj", "{E8B4DAF5-7062-4D9B-AC54-AF3A6C1B8E44}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Adapters.Slcan", "src\Adapters.Slcan\Adapters.Slcan.csproj", "{A1D4E7B2-3C5F-4A86-9D21-6E8F0B4C7A11}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Diagnostic.Cli", "tools\Diagnostic.Cli\Diagnostic.Cli.csproj", "{B2E5F8C3-4D60-4B97-8E32-7F901C5D8B22}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Adapters.Slcan.Tests", "tests\Adapters.Slcan.Tests\Adapters.Slcan.Tests.csproj", "{C3F609D4-5E71-4CA8-9F43-80A12D6E9C33}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -86,5 +92,17 @@ Global
 		{E8B4DAF5-7062-4D9B-AC54-AF3A6C1B8E44}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{E8B4DAF5-7062-4D9B-AC54-AF3A6C1B8E44}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{E8B4DAF5-7062-4D9B-AC54-AF3A6C1B8E44}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1D4E7B2-3C5F-4A86-9D21-6E8F0B4C7A11}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1D4E7B2-3C5F-4A86-9D21-6E8F0B4C7A11}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1D4E7B2-3C5F-4A86-9D21-6E8F0B4C7A11}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1D4E7B2-3C5F-4A86-9D21-6E8F0B4C7A11}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B2E5F8C3-4D60-4B97-8E32-7F901C5D8B22}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B2E5F8C3-4D60-4B97-8E32-7F901C5D8B22}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B2E5F8C3-4D60-4B97-8E32-7F901C5D8B22}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B2E5F8C3-4D60-4B97-8E32-7F901C5D8B22}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C3F609D4-5E71-4CA8-9F43-80A12D6E9C33}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C3F609D4-5E71-4CA8-9F43-80A12D6E9C33}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C3F609D4-5E71-4CA8-9F43-80A12D6E9C33}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C3F609D4-5E71-4CA8-9F43-80A12D6E9C33}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
