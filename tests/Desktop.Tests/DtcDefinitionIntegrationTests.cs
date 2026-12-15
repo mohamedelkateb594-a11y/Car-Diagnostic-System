@@ -20,11 +20,13 @@ public class DtcDefinitionIntegrationTests
     private static readonly XNamespace Xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
 
     // Invented rows to prove the source rule: only cross-checked or better, generic only.
+    // The loader requires url, retrieved_at and notes for a cross_checked source (documented claims must be
+    // traceable), so s-cc carries all three; without "notes" the whole file is rejected and nothing loads.
     private const string RuleData = """
         {
           "meta": { "format_version": 1, "data_version": 1, "generated_at": "2026-12-02T00:00:00Z" },
           "sources": [
-            { "key": "s-cc", "name": "Cross-checked test source", "url": "https://example.invalid", "license": "test only", "license_url": "https://example.invalid/l", "retrieved_at": "2026-11-29T10:00:00", "verification": "cross_checked" },
+            { "key": "s-cc", "name": "Cross-checked test source", "url": "https://example.invalid", "license": "test only", "license_url": "https://example.invalid/l", "retrieved_at": "2026-11-29T10:00:00", "verification": "cross_checked", "notes": "invented test source, not real data" },
             { "key": "s-std", "name": "Standard test source", "url": "https://example.invalid", "license": "test only", "license_url": "https://example.invalid/l", "retrieved_at": "2026-11-29T10:00:00", "verification": "standard" },
             { "key": "s-sample", "name": "Sample test source", "license": "none (test only)", "retrieved_at": "2026-11-30", "verification": "sample_unverified", "notes": "not real" }
           ],
