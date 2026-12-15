@@ -37,6 +37,13 @@ public sealed class VciConnectionManager : IAsyncDisposable
     /// <summary>Changes on every new connection so that old sessions cannot reuse it.</summary>
     internal long Generation => Interlocked.Read(ref _generation);
 
+    /// <summary>True when the adapter can talk to the ECU with this id.</summary>
+    internal bool CanAddress(string? ecuId) =>
+        ecuId is not null && _adapter is IEcuAddressingAdapter addressing && addressing.CanAddress(ecuId);
+
+    /// <summary>True when the adapter can both discover ECUs and talk to each one.</summary>
+    internal bool SupportsEcuAddressing => _adapter is IEcuAddressingAdapter;
+
     /// <summary>An empty list with Success means no device was found.</summary>
     public Task<OperationResult<IReadOnlyList<AdapterInfo>>> DiscoverAsync(CancellationToken ct) =>
         RunExclusiveAsync(DiscoverCoreAsync, ct);
@@ -49,26 +56,14 @@ public sealed class VciConnectionManager : IAsyncDisposable
         RunExclusiveAsync(DisconnectCoreAsync, ct);
 
     internal Task<OperationResult<byte[]>> SendAsync(byte[] request, long generation, CancellationToken ct) =>
-        RunExclusiveAsync(
-            async token =>
-            {
-                if (!IsConnected || generation != Generation)
-                {
-                    return Results.Fail<byte[]>(
-                        OperationStatus.NotConnected,
-                        "NotConnected",
-                        "The adapter connection for this session is no longer open.",
-                        Time,
-                        _simulated);
-                }
+        SendCoreAsync(t => _adapter.SendAsync(request, _options.RequestTimeout, t), generation, ct);
 
-                return await AdapterGuard.ExecuteAsync(
-                    t => _adapter.SendAsync(request, _options.RequestTimeout, t),
-                    _options.RequestTimeout + _options.AdapterGracePeriod,
-                    Time,
-                    _simulated,
-                    token).ConfigureAwait(false);
-            },
+    /// <summary>Like <see cref="SendAsync"/>, to one ECU. Check <see cref="CanAddress"/> first.</summary>
+    internal Task<OperationResult<byte[]>> SendToEcuAsync(
+        string ecuId, byte[] request, long generation, CancellationToken ct) =>
+        SendCoreAsync(
+            t => ((IEcuAddressingAdapter)_adapter).SendToEcuAsync(ecuId, request, _options.RequestTimeout, t),
+            generation,
             ct);
 
     /// <summary>
@@ -121,6 +116,30 @@ public sealed class VciConnectionManager : IAsyncDisposable
     // SIMULATED in its display name. Connect and send results also carry IsSimulated.
     private static bool IsSimulatedAdapter(AdapterInfo adapter) =>
         adapter.DisplayName.Contains("SIMULATED", StringComparison.OrdinalIgnoreCase);
+
+    private Task<OperationResult<byte[]>> SendCoreAsync(
+        Func<CancellationToken, Task<OperationResult<byte[]>>> send, long generation, CancellationToken ct) =>
+        RunExclusiveAsync(
+            async token =>
+            {
+                if (!IsConnected || generation != Generation)
+                {
+                    return Results.Fail<byte[]>(
+                        OperationStatus.NotConnected,
+                        "NotConnected",
+                        "The adapter connection for this session is no longer open.",
+                        Time,
+                        _simulated);
+                }
+
+                return await AdapterGuard.ExecuteAsync(
+                    send,
+                    _options.RequestTimeout + _options.AdapterGracePeriod,
+                    Time,
+                    _simulated,
+                    token).ConfigureAwait(false);
+            },
+            ct);
 
     private async Task<OperationResult<T>> RunExclusiveAsync<T>(
         Func<CancellationToken, Task<OperationResult<T>>> action, CancellationToken ct)

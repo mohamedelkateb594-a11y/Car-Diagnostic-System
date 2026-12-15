@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using Contracts;
 using Diagnostic.Protocols;
@@ -6,12 +7,14 @@ namespace Diagnostic.Core;
 
 /// <summary>
 /// Read-only OBD-II implementation of <see cref="IDiagnosticService"/>.
-/// Temporary decision: one generic ECU (<see cref="Obd2EcuId"/>) and one session per connection,
-/// until ECU addressing is defined by a contract and verified vehicle definitions.
+/// The ECU id <see cref="Obd2EcuId"/> uses the addresses the adapter is configured with. With an adapter that
+/// can address ECUs, the ids from <see cref="DiscoverEcusAsync"/> (for example can:7E9) are accepted too.
+/// Temporary decision: one session per connection.
 /// </summary>
 public sealed class DiagnosticService : IDiagnosticService
 {
     public const string Obd2EcuId = "obd2";
+    private const string Obd2EcuName = "Generic OBD-II ECU";
     private const byte LastSupportPid = 0x40;
 
     // Temporary decision: only the first freeze frame is read.
@@ -121,7 +124,7 @@ public sealed class DiagnosticService : IDiagnosticService
             return failure;
         }
 
-        var vin = await ExchangeAsync(session, Obd2Request.Vin(), Obd2Parser.ParseVin, ct);
+        var vin = await ExchangeAsync(session, Obd2EcuId, Obd2Request.Vin(), Obd2Parser.ParseVin, ct);
 
         // Only values read from the ECU are returned; manual vehicle data stays in the session info.
         var identity = vin.Status == OperationStatus.Success && vin.Data is not null
@@ -130,6 +133,11 @@ public sealed class DiagnosticService : IDiagnosticService
         return Result(session, vin.Status, identity, vin.Message, vin.ErrorCode);
     }
 
+    /// <summary>
+    /// Reads the trouble codes of every ECU that answers discovery, one after the other. An ECU that does not
+    /// answer is listed with its status and does not stop the scan. Without discovery, or when no ECU answers
+    /// it, the generic ECU is scanned.
+    /// </summary>
     public async Task<OperationResult<IReadOnlyList<EcuScanResult>>> FullScanAsync(Guid sessionId, CancellationToken ct)
     {
         if (!TryGetSession<IReadOnlyList<EcuScanResult>>(sessionId, ct, out var session, out var failure))
@@ -137,27 +145,66 @@ public sealed class DiagnosticService : IDiagnosticService
             return failure;
         }
 
-        var dtcs = await ReadObd2DtcsAsync(session, ct);
-        if (IsAbort(dtcs.Status))
+        var targets = new List<(string Id, string Name)>();
+        string? discoveryNote = null;
+        if (_connection.SupportsEcuAddressing)
         {
-            return Result<IReadOnlyList<EcuScanResult>>(session, dtcs.Status, null, dtcs.Message, dtcs.ErrorCode);
+            var found = await _connection.DiscoverEcusAsync(session.Generation, ct);
+            if (IsAbort(found.Status))
+            {
+                return Result<IReadOnlyList<EcuScanResult>>(
+                    session, found.Status, null, found.Message, found.ErrorCode);
+            }
+
+            targets.AddRange((found.Data ?? [])
+                .Where(e => _connection.CanAddress(e.EcuId))
+                .Select(e => (e.EcuId, e.DisplayName)));
+            if (targets.Count > 0 && found.Status == OperationStatus.PartialSuccess)
+            {
+                discoveryNote = found.Message;
+            }
         }
 
-        var ecuStatus = dtcs.Status switch
+        if (targets.Count == 0)
         {
-            OperationStatus.Success or OperationStatus.PartialSuccess => EcuScanStatus.Responded,
-            OperationStatus.Timeout => EcuScanStatus.NoResponse,
-            OperationStatus.Unsupported => EcuScanStatus.Unsupported,
-            _ => EcuScanStatus.Error,
-        };
-        var ecu = new EcuScanResult(
-            Obd2EcuId,
-            "Generic OBD-II ECU",
-            ecuStatus,
-            dtcs.Data ?? [],
-            dtcs.Status == OperationStatus.Success ? null : $"{dtcs.Status}: {dtcs.Message}");
+            targets.Add((Obd2EcuId, Obd2EcuName));
+        }
 
-        return Result<IReadOnlyList<EcuScanResult>>(session, dtcs.Status, [ecu], dtcs.Message, dtcs.ErrorCode);
+        var results = new List<EcuScanResult>();
+        var reads = new List<OperationResult<IReadOnlyList<DtcRecord>>>();
+        foreach (var (ecuId, name) in targets)
+        {
+            var dtcs = await ReadObd2DtcsAsync(session, ecuId, ct);
+            if (IsAbort(dtcs.Status))
+            {
+                return Result<IReadOnlyList<EcuScanResult>>(
+                    session, dtcs.Status, null, dtcs.Message, dtcs.ErrorCode);
+            }
+
+            var ecuStatus = dtcs.Status switch
+            {
+                OperationStatus.Success or OperationStatus.PartialSuccess => EcuScanStatus.Responded,
+                OperationStatus.Timeout => EcuScanStatus.NoResponse,
+                OperationStatus.Unsupported => EcuScanStatus.Unsupported,
+                _ => EcuScanStatus.Error,
+            };
+            results.Add(new EcuScanResult(
+                ecuId,
+                name,
+                ecuStatus,
+                dtcs.Data ?? [],
+                dtcs.Status == OperationStatus.Success ? null : $"{dtcs.Status}: {dtcs.Message}"));
+            reads.Add(dtcs);
+        }
+
+        var problem = reads.FirstOrDefault(r => r.Status != OperationStatus.Success);
+        var status = problem is null
+            ? (discoveryNote is null ? OperationStatus.Success : OperationStatus.PartialSuccess)
+            : reads.Any(r => r.Status is OperationStatus.Success or OperationStatus.PartialSuccess)
+                ? OperationStatus.PartialSuccess
+                : problem.Status;
+        return Result<IReadOnlyList<EcuScanResult>>(
+            session, status, results, problem?.Message ?? discoveryNote, problem?.ErrorCode);
     }
 
     public async Task<OperationResult<IReadOnlyList<DtcRecord>>> ReadDtcsAsync(
@@ -168,8 +215,8 @@ public sealed class DiagnosticService : IDiagnosticService
             return failure;
         }
 
-        return ecuId == Obd2EcuId
-            ? await ReadObd2DtcsAsync(session, ct)
+        return IsReadableEcu(ecuId)
+            ? await ReadObd2DtcsAsync(session, ecuId, ct)
             : UnknownEcu<IReadOnlyList<DtcRecord>>(session);
     }
 
@@ -182,12 +229,12 @@ public sealed class DiagnosticService : IDiagnosticService
             return failure;
         }
 
-        if (ecuId != Obd2EcuId)
+        if (!IsReadableEcu(ecuId))
         {
             return UnknownEcu<IReadOnlyList<SupportedParameter>>(session);
         }
 
-        var support = await GetSupportedPidsAsync(session, ct);
+        var support = await GetSupportedPidsAsync(session, ecuId, ct);
         IReadOnlyList<SupportedParameter>? parameters = support.Data is null
             ? null
             : Obd2PidCatalog.All
@@ -205,7 +252,7 @@ public sealed class DiagnosticService : IDiagnosticService
             return failure;
         }
 
-        if (ecuId != Obd2EcuId)
+        if (!IsReadableEcu(ecuId))
         {
             return UnknownEcu<IReadOnlyList<LiveDataPoint>>(session);
         }
@@ -216,7 +263,7 @@ public sealed class DiagnosticService : IDiagnosticService
                 session, OperationStatus.Failed, null, "No parameter list was given.", "InvalidArgument");
         }
 
-        var support = await GetSupportedPidsAsync(session, ct);
+        var support = await GetSupportedPidsAsync(session, ecuId, ct);
         if (support.Data is null)
         {
             // Unknown support is never treated as support.
@@ -269,6 +316,7 @@ public sealed class DiagnosticService : IDiagnosticService
 
             var value = await ExchangeAsync(
                 session,
+                ecuId,
                 Obd2Request.CurrentData(definition.Pid),
                 response => Obd2Parser.ParseLiveValue(response, definition),
                 ct);
@@ -312,7 +360,8 @@ public sealed class DiagnosticService : IDiagnosticService
     }
 
     /// <summary>
-    /// Lists the ECUs that answer one read-only request. The ids are not yet accepted by the other methods.
+    /// Lists the ECUs that answer one read-only request. The other methods accept the id of an ECU whose
+    /// <see cref="DiscoveredEcu.IsReadable"/> is true.
     /// </summary>
     public async Task<OperationResult<IReadOnlyList<DiscoveredEcu>>> DiscoverEcusAsync(
         Guid sessionId, CancellationToken ct)
@@ -338,13 +387,14 @@ public sealed class DiagnosticService : IDiagnosticService
             return failure;
         }
 
-        if (ecuId != Obd2EcuId)
+        if (!IsReadableEcu(ecuId))
         {
             return UnknownEcu<FreezeFrameRecord?>(session);
         }
 
         var trigger = await ExchangeAsync(
             session,
+            ecuId,
             Obd2FreezeFrame.Request(Obd2FreezeFrame.TriggerDtcPid, FreezeFrameNumber),
             response => Obd2FreezeFrame.ParseTriggerDtc(response, FreezeFrameNumber),
             ct);
@@ -371,7 +421,7 @@ public sealed class DiagnosticService : IDiagnosticService
 
         // Temporary decision: service 02 uses the same PIDs as service 01, so the service 01
         // support list selects what to request. A rejected PID is omitted and reported.
-        var support = await GetSupportedPidsAsync(session, ct);
+        var support = await GetSupportedPidsAsync(session, ecuId, ct);
         if (support.Data is null)
         {
             return Result<FreezeFrameRecord?>(session, support.Status, null, support.Message, support.ErrorCode);
@@ -391,6 +441,7 @@ public sealed class DiagnosticService : IDiagnosticService
 
             var value = await ExchangeAsync(
                 session,
+                ecuId,
                 Obd2FreezeFrame.Request(definition.Pid, FreezeFrameNumber),
                 response => Obd2FreezeFrame.ParseValue(response, FreezeFrameNumber, definition),
                 ct);
@@ -435,13 +486,13 @@ public sealed class DiagnosticService : IDiagnosticService
             return failure;
         }
 
-        if (ecuId != Obd2EcuId)
+        if (!IsReadableEcu(ecuId))
         {
             return UnknownEcu<EcuInfo>(session);
         }
 
         var reader = new EcuInfoReader(
-            (request, token) => _connection.SendAsync(request, session.Generation, token),
+            (request, token) => SendAsync(session, ecuId, request, token),
             MaxUnansweredRequests);
         var outcome = await reader.ReadAsync(ecuId, ct).ConfigureAwait(false);
         return Result(session, outcome.Status, outcome.Info, outcome.Message, outcome.ErrorCode);
@@ -468,9 +519,11 @@ public sealed class DiagnosticService : IDiagnosticService
         Results.Fail<T>(
             OperationStatus.Unsupported,
             "UnknownEcu",
-            $"Only the ECU id '{Obd2EcuId}' is supported.",
+            $"Use '{Obd2EcuId}' or the id of a readable discovered ECU.",
             _time,
             session.Info.IsSimulated);
+
+    private bool IsReadableEcu(string? ecuId) => ecuId == Obd2EcuId || _connection.CanAddress(ecuId);
 
     private bool IsAlive(Session session) =>
         _connection.IsConnected && _connection.Generation == session.Generation;
@@ -511,10 +564,16 @@ public sealed class DiagnosticService : IDiagnosticService
         return true;
     }
 
+    private Task<OperationResult<byte[]>> SendAsync(
+        Session session, string ecuId, byte[] request, CancellationToken ct) =>
+        ecuId == Obd2EcuId
+            ? _connection.SendAsync(request, session.Generation, ct)
+            : _connection.SendToEcuAsync(ecuId, request, session.Generation, ct);
+
     private async Task<OperationResult<T>> ExchangeAsync<T>(
-        Session session, byte[] request, Func<byte[], ParseResult<T>> parse, CancellationToken ct)
+        Session session, string ecuId, byte[] request, Func<byte[], ParseResult<T>> parse, CancellationToken ct)
     {
-        var sent = await _connection.SendAsync(request, session.Generation, ct);
+        var sent = await SendAsync(session, ecuId, request, ct);
         if (sent.Status != OperationStatus.Success)
         {
             return Result<T>(session, sent.Status, default, sent.Message, sent.ErrorCode);
@@ -531,10 +590,11 @@ public sealed class DiagnosticService : IDiagnosticService
     }
 
     private async Task<OperationResult<IReadOnlyList<DtcRecord>>> ReadObd2DtcsAsync(
-        Session session, CancellationToken ct)
+        Session session, string ecuId, CancellationToken ct)
     {
         var stored = await ExchangeAsync(
             session,
+            ecuId,
             Obd2Request.StoredDtcs(),
             response => Obd2Parser.ParseDtcs(response, Obd2Service.StoredDtcs),
             ct);
@@ -545,6 +605,7 @@ public sealed class DiagnosticService : IDiagnosticService
 
         var pending = await ExchangeAsync(
             session,
+            ecuId,
             Obd2Request.PendingDtcs(),
             response => Obd2Parser.ParseDtcs(response, Obd2Service.PendingDtcs),
             ct);
@@ -560,7 +621,7 @@ public sealed class DiagnosticService : IDiagnosticService
             return Result<IReadOnlyList<DtcRecord>>(session, stored.Status, null, stored.Message, stored.ErrorCode);
         }
 
-        var records = Merge(stored.Data ?? [], pending.Data ?? []);
+        var records = Merge(ecuId, stored.Data ?? [], pending.Data ?? []);
         if (storedOk && pendingOk)
         {
             return Result(session, OperationStatus.Success, records, null, null);
@@ -576,7 +637,8 @@ public sealed class DiagnosticService : IDiagnosticService
             failed.ErrorCode);
     }
 
-    private static IReadOnlyList<DtcRecord> Merge(IReadOnlyList<string> stored, IReadOnlyList<string> pending) =>
+    private static IReadOnlyList<DtcRecord> Merge(
+        string ecuId, IReadOnlyList<string> stored, IReadOnlyList<string> pending) =>
         stored
             .Union(pending)
             .Select(code =>
@@ -585,13 +647,14 @@ public sealed class DiagnosticService : IDiagnosticService
                 var isPending = pending.Contains(code);
                 var status = isStored && isPending ? "stored,pending" : isStored ? "stored" : "pending";
                 // No description: no licensed DTC text source has been selected.
-                return new DtcRecord(code, null, status, Obd2EcuId, null, isStored, isPending);
+                return new DtcRecord(code, null, status, ecuId, null, isStored, isPending);
             })
             .ToArray();
 
-    private async Task<OperationResult<IReadOnlySet<byte>>> GetSupportedPidsAsync(Session session, CancellationToken ct)
+    private async Task<OperationResult<IReadOnlySet<byte>>> GetSupportedPidsAsync(
+        Session session, string ecuId, CancellationToken ct)
     {
-        if (session.SupportedPids is { } cached)
+        if (session.SupportedPids.TryGetValue(ecuId, out var cached))
         {
             return Result(session, OperationStatus.Success, cached, null, null);
         }
@@ -602,6 +665,7 @@ public sealed class DiagnosticService : IDiagnosticService
         {
             var page = await ExchangeAsync(
                 session,
+                ecuId,
                 Obd2Request.CurrentData(basePid),
                 response => Obd2Parser.ParseSupportedPids(response, basePid),
                 ct);
@@ -620,7 +684,7 @@ public sealed class DiagnosticService : IDiagnosticService
             basePid = next;
         }
 
-        session.SupportedPids = supported;
+        session.SupportedPids[ecuId] = supported;
         return Result<IReadOnlySet<byte>>(session, OperationStatus.Success, supported, null, null);
     }
 
@@ -630,6 +694,6 @@ public sealed class DiagnosticService : IDiagnosticService
 
         public long Generation { get; } = generation;
 
-        public IReadOnlySet<byte>? SupportedPids { get; set; }
+        public ConcurrentDictionary<string, IReadOnlySet<byte>> SupportedPids { get; } = new(StringComparer.Ordinal);
     }
 }
