@@ -39,9 +39,12 @@
                           SelectedItem="{Binding SelectedEcu, Mode=TwoWay}" DisplayMemberPath="DisplayName" />
                 <Button Style="{StaticResource Button.Default}" Margin="8,0,0,0" Command="{Binding ReadCommand}"
                         Content="{Binding [DtcRead], Source={x:Static services:LocalizationService.Instance}}" />
-                <!-- Reads the freeze frame stored for the code selected in the list below. -->
+                <!-- Reads the freeze frame of the code selected in the list below and saves it for the session. -->
                 <Button Style="{StaticResource Button.Default}" Margin="8,0,0,0" Command="{Binding ReadFreezeFrameCommand}"
                         Content="{Binding [FreezeRead], Source={x:Static services:LocalizationService.Instance}}" />
+                <!-- Reads the freeze frame of every listed code. -->
+                <Button Style="{StaticResource Button.Default}" Margin="8,0,0,0" Command="{Binding ReadAllFreezeFramesCommand}"
+                        Content="{Binding [DtcReadAllFrames], Source={x:Static services:LocalizationService.Instance}}" />
             </StackPanel>
 
             <!-- Counts of what the ECU reported, taken from the rows below; no severity is invented. -->
@@ -51,7 +54,10 @@
                 <TextBlock Margin="6,0,24,0" Text="{Binding StoredCount}" />
                 <TextBlock Style="{StaticResource Text.Secondary}"
                            Text="{Binding [DtcPendingCount], Source={x:Static services:LocalizationService.Instance}}" />
-                <TextBlock Margin="6,0,0,0" Text="{Binding PendingCount}" />
+                <TextBlock Margin="6,0,24,0" Text="{Binding PendingCount}" />
+                <TextBlock Style="{StaticResource Text.Secondary}"
+                           Text="{Binding [DtcColFrame], Source={x:Static services:LocalizationService.Instance}}" />
+                <TextBlock Margin="6,0,0,0" Text="{Binding SavedFrameCount}" />
             </StackPanel>
 
             <ProgressBar Height="4" Margin="0,12,0,0" IsIndeterminate="{Binding IsBusy}" />
@@ -66,7 +72,7 @@
             <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,0,0,12" TextWrapping="Wrap" Text="{Binding StatusDetail}" />
         </StackPanel>
 
-        <!-- Freeze frame of the selected code: shown only after the ECU returned one (what it reports, nothing added). -->
+        <!-- Freeze frame of the selected code: shown when one is saved for it (what the ECU reported, nothing added). -->
         <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
             <StackPanel.Style>
                 <Style TargetType="StackPanel">
@@ -123,6 +129,23 @@
                                 <TextBlock.Text>
                                     <MultiBinding Converter="{StaticResource LocalizeConverter}">
                                         <Binding Path="StateKey" />
+                                        <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                                    </MultiBinding>
+                                </TextBlock.Text>
+                            </TextBlock>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <!-- Marks the codes whose freeze frame has been read and is saved in this session. -->
+                <DataGridTemplateColumn Width="*"
+                                        Header="{Binding [DtcColFrame], Source={x:Static services:LocalizationService.Instance}}">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBlock Margin="6,2" TextWrapping="Wrap"
+                                       Visibility="{Binding HasFreezeFrame, Converter={StaticResource BoolToVis}}">
+                                <TextBlock.Text>
+                                    <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                                        <Binding Source="DtcFrameSaved" />
                                         <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
                                     </MultiBinding>
                                 </TextBlock.Text>
