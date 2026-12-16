@@ -5,7 +5,7 @@ using Xunit;
 namespace Desktop.Tests;
 
 /// <summary>
-/// The DTC rows pick their system and state text by key at run time, so the view's static keys do not cover them.
+/// The DTC rows and status line pick their text by key at run time, so the view's static keys do not cover them.
 /// Every such key must exist exactly once in both languages, otherwise the screen would show a raw key.
 /// </summary>
 public class DtcClassificationStringsTests
@@ -17,6 +17,7 @@ public class DtcClassificationStringsTests
         "DtcSys_P", "DtcSys_B", "DtcSys_C", "DtcSys_U", "DtcSys_Unknown",
         "DtcState_Stored", "DtcState_Pending", "DtcState_StoredPending", "DtcState_Unknown",
         "DtcColSystem", "DtcColState", "DtcStoredCount", "DtcPendingCount", "DtcNoSeverity",
+        "DtcColFrame", "DtcFrameSaved", "DtcReadAllFrames", "DtcFramesDone", "DtcFramesPartial",
     };
 
     private static string RepoRoot()
