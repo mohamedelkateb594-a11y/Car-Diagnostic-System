@@ -102,6 +102,11 @@
     <sys:String x:Key="DtcState_Pending">معلّق</sys:String>
     <sys:String x:Key="DtcState_StoredPending">مخزّن ومعلّق</sys:String>
     <sys:String x:Key="DtcState_Unknown">غير مُبلَّغ عنه</sys:String>
+    <sys:String x:Key="DtcColFrame">لقطات التجميد المحفوظة</sys:String>
+    <sys:String x:Key="DtcFrameSaved">محفوظة</sys:String>
+    <sys:String x:Key="DtcReadAllFrames">قراءة لقطات تجميد كل الأكواد</sys:String>
+    <sys:String x:Key="DtcFramesDone">تمت قراءة لقطات التجميد لكل الأكواد المعروضة. الأكواد التي لها لقطة محفوظة / الأكواد المعروضة:</sys:String>
+    <sys:String x:Key="DtcFramesPartial">تعذّرت قراءة بعض الأكواد. الأكواد التي لها لقطة محفوظة / الأكواد المعروضة:</sys:String>
 
     <sys:String x:Key="LiveStart">بدء</sys:String>
     <sys:String x:Key="LiveStop">إيقاف</sys:String>
