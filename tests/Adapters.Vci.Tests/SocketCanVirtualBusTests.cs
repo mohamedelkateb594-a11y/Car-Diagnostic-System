@@ -8,9 +8,9 @@ namespace Adapters.Vci.Tests;
 
 /// <summary>
 /// Real Linux kernel sockets on a virtual CAN interface (vcan). They need an interface named by the
-/// environment variable CDS_VCAN. When it is missing they do nothing, unless CDS_REQUIRE_VCAN=1 (set by CI), in
-/// which case a missing interface fails the test. A virtual interface is a software loopback: this is not a
-/// test of any physical device.
+/// environment variable CDS_VCAN. When it is missing they are reported as SKIPPED (never as passed), and
+/// with CDS_REQUIRE_VCAN=1 a missing interface fails them. A virtual interface is a software loopback: this is
+/// not a test of any physical device.
 /// </summary>
 public class SocketCanVirtualBusTests
 {
@@ -22,20 +22,21 @@ public class SocketCanVirtualBusTests
         RequestTimeout = TimeSpan.FromMilliseconds(500),
     };
 
-    private static string? Vcan()
+    private static string Vcan()
     {
         var name = Environment.GetEnvironmentVariable("CDS_VCAN");
-        if (string.IsNullOrWhiteSpace(name))
+        if (!string.IsNullOrWhiteSpace(name))
         {
-            if (Environment.GetEnvironmentVariable("CDS_REQUIRE_VCAN") == "1")
-            {
-                Assert.Fail("CDS_REQUIRE_VCAN=1, but CDS_VCAN is not set: the virtual CAN interface is missing.");
-            }
-
-            return null;
+            return name;
         }
 
-        return name;
+        if (Environment.GetEnvironmentVariable("CDS_REQUIRE_VCAN") == "1")
+        {
+            Assert.Fail("CDS_REQUIRE_VCAN=1, but CDS_VCAN is not set: the virtual CAN interface is missing.");
+        }
+
+        Assert.Skip("No virtual CAN interface: set CDS_VCAN to the name of a vcan interface (Linux).");
+        return string.Empty;
     }
 
     private static CancellationToken Within(int seconds) => new CancellationTokenSource(TimeSpan.FromSeconds(seconds)).Token;
@@ -43,10 +44,7 @@ public class SocketCanVirtualBusTests
     [Fact]
     public async Task The_provider_finds_the_virtual_interface_as_a_simulated_device()
     {
-        if (Vcan() is not { } name)
-        {
-            return;
-        }
+        var name = Vcan();
 
         var devices = await new SocketCanProvider().DiscoverAsync(None);
 
@@ -59,11 +57,7 @@ public class SocketCanVirtualBusTests
     [Fact]
     public async Task Frames_travel_between_two_sockets_with_their_identifier_size_and_data()
     {
-        if (Vcan() is not { } name)
-        {
-            return;
-        }
-
+        var name = Vcan();
         using var sender = SocketCanChannel.Open(name);
         using var receiver = SocketCanChannel.Open(name);
 
@@ -81,11 +75,7 @@ public class SocketCanVirtualBusTests
     [Fact]
     public async Task A_socket_does_not_receive_its_own_frames()
     {
-        if (Vcan() is not { } name)
-        {
-            return;
-        }
-
+        var name = Vcan();
         using var channel = SocketCanChannel.Open(name);
         await channel.SendAsync(new CanFrame(0x321, false, [1]), None);
 
@@ -96,11 +86,7 @@ public class SocketCanVirtualBusTests
     [Fact]
     public async Task Discard_removes_frames_received_earlier()
     {
-        if (Vcan() is not { } name)
-        {
-            return;
-        }
-
+        var name = Vcan();
         using var sender = SocketCanChannel.Open(name);
         using var receiver = SocketCanChannel.Open(name);
         await sender.SendAsync(new CanFrame(0x100, false, [1]), None);
@@ -117,11 +103,7 @@ public class SocketCanVirtualBusTests
     [Fact]
     public async Task A_cancelled_receive_ends_quickly_and_takes_no_later_frame()
     {
-        if (Vcan() is not { } name)
-        {
-            return;
-        }
-
+        var name = Vcan();
         using var sender = SocketCanChannel.Open(name);
         using var receiver = SocketCanChannel.Open(name);
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
@@ -137,10 +119,7 @@ public class SocketCanVirtualBusTests
     [Fact]
     public void An_unknown_interface_fails_with_a_system_error_and_a_bad_name_is_refused()
     {
-        if (Vcan() is null)
-        {
-            return;
-        }
+        _ = Vcan();
 
         var missing = Assert.Throws<IOException>(() => SocketCanChannel.Open("nocan99"));
         Assert.Contains("system error", missing.Message);
@@ -151,11 +130,7 @@ public class SocketCanVirtualBusTests
     [Fact]
     public async Task The_core_discovers_scans_and_reads_several_simulated_ecus_over_real_sockets()
     {
-        if (Vcan() is not { } name)
-        {
-            return;
-        }
-
+        var name = Vcan();
         await using var responder = new EcuResponder(
             name, (0x7E8, TestEcus.Engine), (0x7E9, TestEcus.Rejecting), (0x7EA, TestEcus.Silent));
         await using var router = VciProviders.CreateDefaultRouter();
@@ -188,11 +163,7 @@ public class SocketCanVirtualBusTests
     [Fact]
     public async Task Disconnect_releases_the_socket_and_the_device_can_be_connected_again()
     {
-        if (Vcan() is not { } name)
-        {
-            return;
-        }
-
+        var name = Vcan();
         await using var responder = new EcuResponder(name, (0x7E8, TestEcus.Engine));
         await using var router = VciProviders.CreateDefaultRouter();
         await using var manager = new VciConnectionManager(router, Options);
