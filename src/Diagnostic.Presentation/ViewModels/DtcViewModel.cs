@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Globalization;
 using Contracts;
 using Diagnostic.Presentation.Mvvm;
@@ -13,6 +14,10 @@ namespace Diagnostic.Presentation.ViewModels;
 /// <paramref name="MissingKey"/> ("No definition", or "Definitions unavailable" when no definition data is loaded).
 /// <paramref name="SourceName"/> is the data source's own name; <paramref name="SourceKey"/> is a localization key.
 /// </summary>
+/// <remarks>
+/// <see cref="HasFreezeFrame"/> is the one mutable part: it tells the grid that a freeze frame for this code is saved
+/// in the session. It is not part of the row's identity, so equality ignores it.
+/// </remarks>
 public sealed record DtcRow(
     string Code,
     string? Description,
@@ -21,13 +26,31 @@ public sealed record DtcRow(
     string? SourceKey,
     string? Status,
     bool IsConfirmed,
-    bool IsPending)
+    bool IsPending) : INotifyPropertyChanged
 {
+    private bool _hasFreezeFrame;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
     public bool HasDescription => Description is not null;
 
     public bool LacksDescription => Description is null;
 
     public bool HasSourceName => SourceName is not null;
+
+    /// <summary>True when a freeze frame for this code has been read and is saved in the current session.</summary>
+    public bool HasFreezeFrame
+    {
+        get => _hasFreezeFrame;
+        set
+        {
+            if (_hasFreezeFrame != value)
+            {
+                _hasFreezeFrame = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasFreezeFrame)));
+            }
+        }
+    }
 
     /// <summary>
     /// Localization key of the vehicle system named by the first letter of the code (SAE J2012: P powertrain,
@@ -56,13 +79,37 @@ public sealed record DtcRow(
         (false, true) => "DtcState_Pending",
         _ => "DtcState_Unknown",
     };
+
+    // Identity is what the ECU and the definition data said; the saved-frame flag does not change which code this is.
+    public bool Equals(DtcRow? other) =>
+        other is not null
+        && Code == other.Code
+        && Description == other.Description
+        && MissingKey == other.MissingKey
+        && SourceName == other.SourceName
+        && SourceKey == other.SourceKey
+        && Status == other.Status
+        && IsConfirmed == other.IsConfirmed
+        && IsPending == other.IsPending;
+
+    public override int GetHashCode() =>
+        HashCode.Combine(Code, Description, MissingKey, SourceName, SourceKey, Status, IsConfirmed, IsPending);
 }
 
-/// <summary>Reads and shows DTCs, and the freeze frame stored for a selected code. Read-only: clearing DTCs is not in the approved contracts.</summary>
+/// <summary>
+/// Reads and shows DTCs, and the freeze frames of those codes. A frame read from the ECU is saved for its code for the
+/// rest of the session (until the codes are read again or the session ends), so selecting the code again shows it
+/// without asking the ECU. Read-only: clearing DTCs is not in the approved contracts.
+/// </summary>
 public sealed class DtcViewModel : EcuScopedViewModel
 {
     private readonly IDiagnosticService _diagnostics;
     private readonly VehicleDataService? _vehicleData;
+
+    // Frames saved in this session, by the code they were read for. They hold exactly what the ECU returned.
+    private readonly Dictionary<string, FreezeFrameSnapshot> _frames = new(StringComparer.OrdinalIgnoreCase);
+    private object? _framesEcuId;
+
     private int _storedCount;
     private int _pendingCount;
     private DtcRow? _selectedRow;
@@ -86,7 +133,11 @@ public sealed class DtcViewModel : EcuScopedViewModel
             ReadAsync, () => !IsBusy && Session.IsActive && SelectedEcu is not null));
         ReadFreezeFrameCommand = Track(new AsyncRelayCommand(
             ReadFreezeFrameAsync, () => !IsBusy && Session.IsActive && SelectedEcu is not null && SelectedRow is not null));
+        ReadAllFreezeFramesCommand = Track(new AsyncRelayCommand(
+            ReadAllFreezeFramesAsync, () => !IsBusy && Session.IsActive && SelectedEcu is not null && Rows.Count > 0));
     }
+
+    private sealed record FreezeFrameSnapshot(string? ReportedCode, IReadOnlyList<FreezeFrameRow> Rows);
 
     public ObservableCollection<DtcRecord> Dtcs { get; } = new();
 
@@ -107,7 +158,13 @@ public sealed class DtcViewModel : EcuScopedViewModel
         private set => SetProperty(ref _pendingCount, value);
     }
 
-    /// <summary>The row the user picked; its freeze frame is what <see cref="ReadFreezeFrameCommand"/> asks for.</summary>
+    /// <summary>How many of the listed codes have a freeze frame saved in this session.</summary>
+    public int SavedFrameCount => _frames.Count;
+
+    /// <summary>
+    /// The row the user picked. Its saved freeze frame, if any, is shown at once; otherwise the frame area is empty
+    /// until <see cref="ReadFreezeFrameCommand"/> reads one.
+    /// </summary>
     public DtcRow? SelectedRow
     {
         get => _selectedRow;
@@ -115,14 +172,13 @@ public sealed class DtcViewModel : EcuScopedViewModel
         {
             if (SetProperty(ref _selectedRow, value))
             {
-                // A frame on screen belongs to the previously selected code.
-                ClearFreezeFrame();
+                ShowSavedFrameFor(value);
                 ReadFreezeFrameCommand.RaiseCanExecuteChanged();
             }
         }
     }
 
-    /// <summary>The freeze frame values the ECU returned for the selected code; empty when none was read or none is stored.</summary>
+    /// <summary>The freeze frame values shown for the selected code; empty when none is saved or none is stored.</summary>
     public ObservableCollection<FreezeFrameRow> FreezeFrameRows { get; } = new();
 
     /// <summary>Code the ECU reported as the trigger of the frame shown; null when no frame is shown.</summary>
@@ -134,7 +190,11 @@ public sealed class DtcViewModel : EcuScopedViewModel
 
     public AsyncRelayCommand ReadCommand { get; }
 
+    /// <summary>Reads the frame of the selected code from the ECU again and saves it, replacing any saved one.</summary>
     public AsyncRelayCommand ReadFreezeFrameCommand { get; }
+
+    /// <summary>Reads the frame of every listed code, one after another, and saves each one the ECU returns.</summary>
+    public AsyncRelayCommand ReadAllFreezeFramesCommand { get; }
 
     protected override void OnEcusRefreshed()
     {
@@ -148,10 +208,31 @@ public sealed class DtcViewModel : EcuScopedViewModel
         FreezeFrameCode = null;
     }
 
+    private void ShowSavedFrameFor(DtcRow? row)
+    {
+        ClearFreezeFrame();
+        if (row is not null && _frames.TryGetValue(row.Code, out var snapshot))
+        {
+            FreezeFrameCode = snapshot.ReportedCode;
+            foreach (var frameRow in snapshot.Rows)
+            {
+                FreezeFrameRows.Add(frameRow);
+            }
+        }
+    }
+
+    private void ClearSavedFrames()
+    {
+        _frames.Clear();
+        _framesEcuId = null;
+        OnPropertyChanged(nameof(SavedFrameCount));
+    }
+
     private void ClearRows()
     {
         Dtcs.Clear();
         Rows.Clear();
+        ClearSavedFrames();
         ClearFreezeFrame();
         StoredCount = 0;
         PendingCount = 0;
@@ -196,41 +277,102 @@ public sealed class DtcViewModel : EcuScopedViewModel
 
     private Task ReadFreezeFrameAsync() => RunBusyAsync(async () =>
     {
-        var info = Session.Info;
-        var ecu = SelectedEcu;
         var row = SelectedRow;
-        if (info is null || ecu is null || row is null)
+        if (row is null)
         {
             return;
         }
 
-        var result = await _diagnostics.ReadFreezeFrameAsync(info.SessionId, ecu.EcuId, row.Code, CancellationToken.None);
+        await FetchFrameAsync(row, reportStatus: true);
+        ShowSavedFrameFor(SelectedRow);
+    });
 
-        ClearFreezeFrame();
-        var usable = result.Status is OperationStatus.Success or OperationStatus.PartialSuccess;
-        if (usable && result.Data is not null)
+    private Task ReadAllFreezeFramesAsync() => RunBusyAsync(async () =>
+    {
+        var failed = 0;
+        foreach (var row in Rows.ToList())
         {
-            FreezeFrameCode = result.Data.DtcCode;
-            foreach (var value in result.Data.Values)
+            var status = await FetchFrameAsync(row, reportStatus: false);
+            if (status is null || !Session.IsActive)
             {
-                FreezeFrameRows.Add(new FreezeFrameRow(
-                    value.ParameterId,
-                    value.Name,
-                    value.Value.ToString("0.##", CultureInfo.CurrentCulture),
-                    value.Unit));
+                // The session ended (the link was lost): the screen was already cleared and the status set.
+                return;
+            }
+
+            if (status != OperationStatus.Success && status != OperationStatus.PartialSuccess)
+            {
+                failed++;
             }
         }
 
-        // Success with no data means the ECU stores no frame for this code; it is not an error.
-        if (result.Status == OperationStatus.Success && result.Data is null)
+        ShowSavedFrameFor(SelectedRow);
+
+        // The count is what the ECU actually returned: a code with no stored frame is not counted.
+        var detail = $"{SavedFrameCount} / {Rows.Count}";
+        SetStatus(failed == 0 ? "DtcFramesDone" : "DtcFramesPartial", detail);
+    });
+
+    /// <summary>
+    /// Asks the ECU for the frame of <paramref name="row"/>'s code and saves it when the ECU returns one. Returns the
+    /// engine's status, or null when there is no session or no selected ECU. A lost connection always updates the
+    /// status (and ends the session); other statuses are shown only when <paramref name="reportStatus"/> is set.
+    /// </summary>
+    private async Task<OperationStatus?> FetchFrameAsync(DtcRow row, bool reportStatus)
+    {
+        var info = Session.Info;
+        var ecu = SelectedEcu;
+        if (info is null || ecu is null)
         {
-            SetStatus("FreezeNone", result.Message);
+            return null;
         }
-        else
+
+        // Frames belong to one ECU; if the selection moved to another, what was saved for the first is dropped.
+        if (_framesEcuId is not null && !Equals(_framesEcuId, ecu.EcuId))
+        {
+            ClearSavedFrames();
+            foreach (var other in Rows)
+            {
+                other.HasFreezeFrame = false;
+            }
+        }
+
+        var result = await _diagnostics.ReadFreezeFrameAsync(info.SessionId, ecu.EcuId, row.Code, CancellationToken.None);
+
+        var usable = result.Status is OperationStatus.Success or OperationStatus.PartialSuccess;
+        if (usable && result.Data is not null)
+        {
+            var values = result.Data.Values
+                .Select(value => new FreezeFrameRow(
+                    value.ParameterId,
+                    value.Name,
+                    value.Value.ToString("0.##", CultureInfo.CurrentCulture),
+                    value.Unit))
+                .ToList();
+            _frames[row.Code] = new FreezeFrameSnapshot(result.Data.DtcCode, values);
+            _framesEcuId = ecu.EcuId;
+            row.HasFreezeFrame = true;
+            OnPropertyChanged(nameof(SavedFrameCount));
+        }
+
+        if (reportStatus)
+        {
+            // Success with no data means the ECU stores no frame for this code; it is not an error.
+            if (result.Status == OperationStatus.Success && result.Data is null)
+            {
+                SetStatus("FreezeNone", result.Message);
+            }
+            else
+            {
+                SetResultStatus(result);
+            }
+        }
+        else if (result.Status == OperationStatus.NotConnected)
         {
             SetResultStatus(result);
         }
-    });
+
+        return result.Status;
+    }
 
     private async Task<DtcRow> ToRowAsync(DtcRecord dtc)
     {
