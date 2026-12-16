@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using Contracts;
 using Diagnostic.Presentation.Mvvm;
 using Microsoft.Extensions.Logging;
@@ -57,13 +58,15 @@ public sealed record DtcRow(
     };
 }
 
-/// <summary>Reads and shows DTCs. Read-only: clearing DTCs is not in the approved contracts.</summary>
+/// <summary>Reads and shows DTCs, and the freeze frame stored for a selected code. Read-only: clearing DTCs is not in the approved contracts.</summary>
 public sealed class DtcViewModel : EcuScopedViewModel
 {
     private readonly IDiagnosticService _diagnostics;
     private readonly VehicleDataService? _vehicleData;
     private int _storedCount;
     private int _pendingCount;
+    private DtcRow? _selectedRow;
+    private string? _freezeFrameCode;
 
     /// <param name="vehicleData">
     /// Used only to name the data source of a description and to tell "no definition" from "no definition data".
@@ -81,6 +84,8 @@ public sealed class DtcViewModel : EcuScopedViewModel
 
         ReadCommand = Track(new AsyncRelayCommand(
             ReadAsync, () => !IsBusy && Session.IsActive && SelectedEcu is not null));
+        ReadFreezeFrameCommand = Track(new AsyncRelayCommand(
+            ReadFreezeFrameAsync, () => !IsBusy && Session.IsActive && SelectedEcu is not null && SelectedRow is not null));
     }
 
     public ObservableCollection<DtcRecord> Dtcs { get; } = new();
@@ -102,14 +107,52 @@ public sealed class DtcViewModel : EcuScopedViewModel
         private set => SetProperty(ref _pendingCount, value);
     }
 
+    /// <summary>The row the user picked; its freeze frame is what <see cref="ReadFreezeFrameCommand"/> asks for.</summary>
+    public DtcRow? SelectedRow
+    {
+        get => _selectedRow;
+        set
+        {
+            if (SetProperty(ref _selectedRow, value))
+            {
+                // A frame on screen belongs to the previously selected code.
+                ClearFreezeFrame();
+                ReadFreezeFrameCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    /// <summary>The freeze frame values the ECU returned for the selected code; empty when none was read or none is stored.</summary>
+    public ObservableCollection<FreezeFrameRow> FreezeFrameRows { get; } = new();
+
+    /// <summary>Code the ECU reported as the trigger of the frame shown; null when no frame is shown.</summary>
+    public string? FreezeFrameCode
+    {
+        get => _freezeFrameCode;
+        private set => SetProperty(ref _freezeFrameCode, value);
+    }
+
     public AsyncRelayCommand ReadCommand { get; }
 
-    protected override void OnEcusRefreshed() => ClearRows();
+    public AsyncRelayCommand ReadFreezeFrameCommand { get; }
+
+    protected override void OnEcusRefreshed()
+    {
+        ClearRows();
+        SelectedRow = null;
+    }
+
+    private void ClearFreezeFrame()
+    {
+        FreezeFrameRows.Clear();
+        FreezeFrameCode = null;
+    }
 
     private void ClearRows()
     {
         Dtcs.Clear();
         Rows.Clear();
+        ClearFreezeFrame();
         StoredCount = 0;
         PendingCount = 0;
     }
@@ -124,6 +167,7 @@ public sealed class DtcViewModel : EcuScopedViewModel
         }
 
         var result = await _diagnostics.ReadDtcsAsync(info.SessionId, ecu.EcuId, CancellationToken.None);
+        SelectedRow = null;
         ClearRows();
         if (IsUsable(result))
         {
@@ -143,6 +187,44 @@ public sealed class DtcViewModel : EcuScopedViewModel
         if (result.Status == OperationStatus.Success && Dtcs.Count == 0)
         {
             SetStatus("DtcNone");
+        }
+        else
+        {
+            SetResultStatus(result);
+        }
+    });
+
+    private Task ReadFreezeFrameAsync() => RunBusyAsync(async () =>
+    {
+        var info = Session.Info;
+        var ecu = SelectedEcu;
+        var row = SelectedRow;
+        if (info is null || ecu is null || row is null)
+        {
+            return;
+        }
+
+        var result = await _diagnostics.ReadFreezeFrameAsync(info.SessionId, ecu.EcuId, row.Code, CancellationToken.None);
+
+        ClearFreezeFrame();
+        var usable = result.Status is OperationStatus.Success or OperationStatus.PartialSuccess;
+        if (usable && result.Data is not null)
+        {
+            FreezeFrameCode = result.Data.DtcCode;
+            foreach (var value in result.Data.Values)
+            {
+                FreezeFrameRows.Add(new FreezeFrameRow(
+                    value.ParameterId,
+                    value.Name,
+                    value.Value.ToString("0.##", CultureInfo.CurrentCulture),
+                    value.Unit));
+            }
+        }
+
+        // Success with no data means the ECU stores no frame for this code; it is not an error.
+        if (result.Status == OperationStatus.Success && result.Data is null)
+        {
+            SetStatus("FreezeNone", result.Message);
         }
         else
         {
