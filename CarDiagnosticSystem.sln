@@ -28,6 +28,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VehicleData", "src\VehicleD
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VehicleData.Tests", "tests\VehicleData.Tests\VehicleData.Tests.csproj", "{E8B4DAF5-7062-4D9B-AC54-AF3A6C1B8E44}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Adapters.Vci", "src\Adapters.Vci\Adapters.Vci.csproj", "{9BDE8A0C-E3BB-4580-8C9E-C071FD8FDE98}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Adapters.Vci.Tests", "tests\Adapters.Vci.Tests\Adapters.Vci.Tests.csproj", "{A0EF9B1D-F4CC-4691-9DAF-D182AE9FEFA9}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -86,5 +90,13 @@ Global
 		{E8B4DAF5-7062-4D9B-AC54-AF3A6C1B8E44}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{E8B4DAF5-7062-4D9B-AC54-AF3A6C1B8E44}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{E8B4DAF5-7062-4D9B-AC54-AF3A6C1B8E44}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9BDE8A0C-E3BB-4580-8C9E-C071FD8FDE98}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9BDE8A0C-E3BB-4580-8C9E-C071FD8FDE98}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9BDE8A0C-E3BB-4580-8C9E-C071FD8FDE98}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9BDE8A0C-E3BB-4580-8C9E-C071FD8FDE98}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A0EF9B1D-F4CC-4691-9DAF-D182AE9FEFA9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A0EF9B1D-F4CC-4691-9DAF-D182AE9FEFA9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A0EF9B1D-F4CC-4691-9DAF-D182AE9FEFA9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A0EF9B1D-F4CC-4691-9DAF-D182AE9FEFA9}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
