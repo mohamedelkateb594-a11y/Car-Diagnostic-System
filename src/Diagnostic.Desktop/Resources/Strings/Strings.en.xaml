@@ -102,6 +102,11 @@
     <sys:String x:Key="DtcState_Pending">Pending</sys:String>
     <sys:String x:Key="DtcState_StoredPending">Stored and pending</sys:String>
     <sys:String x:Key="DtcState_Unknown">Not reported</sys:String>
+    <sys:String x:Key="DtcColFrame">Freeze frames saved</sys:String>
+    <sys:String x:Key="DtcFrameSaved">Saved</sys:String>
+    <sys:String x:Key="DtcReadAllFrames">Read all freeze frames</sys:String>
+    <sys:String x:Key="DtcFramesDone">Freeze frames read for all listed codes. Codes with a saved frame / codes listed:</sys:String>
+    <sys:String x:Key="DtcFramesPartial">Some codes could not be read. Codes with a saved frame / codes listed:</sys:String>
 
     <sys:String x:Key="LiveStart">Start</sys:String>
     <sys:String x:Key="LiveStop">Stop</sys:String>
