@@ -39,6 +39,9 @@
                           SelectedItem="{Binding SelectedEcu, Mode=TwoWay}" DisplayMemberPath="DisplayName" />
                 <Button Style="{StaticResource Button.Default}" Margin="8,0,0,0" Command="{Binding ReadCommand}"
                         Content="{Binding [DtcRead], Source={x:Static services:LocalizationService.Instance}}" />
+                <!-- Reads the freeze frame stored for the code selected in the list below. -->
+                <Button Style="{StaticResource Button.Default}" Margin="8,0,0,0" Command="{Binding ReadFreezeFrameCommand}"
+                        Content="{Binding [FreezeRead], Source={x:Static services:LocalizationService.Instance}}" />
             </StackPanel>
 
             <!-- Counts of what the ECU reported, taken from the rows below; no severity is invented. -->
@@ -63,7 +66,37 @@
             <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,0,0,12" TextWrapping="Wrap" Text="{Binding StatusDetail}" />
         </StackPanel>
 
-        <DataGrid Style="{StaticResource Data.Grid}" ItemsSource="{Binding Rows}">
+        <!-- Freeze frame of the selected code: shown only after the ECU returned one (what it reports, nothing added). -->
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Visible" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding FreezeFrameCode}" Value="{x:Null}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Style="{StaticResource Text.Secondary}"
+                           Text="{Binding [FreezeTrigger], Source={x:Static services:LocalizationService.Instance}}" />
+                <TextBlock Margin="6,0,0,0" Text="{Binding FreezeFrameCode}" />
+            </StackPanel>
+            <DataGrid Style="{StaticResource Data.Grid}" MaxHeight="220" Margin="0,6,0,0" ItemsSource="{Binding FreezeFrameRows}">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Binding="{Binding Name}" Width="2*"
+                                        Header="{Binding [FreezeParam], Source={x:Static services:LocalizationService.Instance}}" />
+                    <DataGridTextColumn Binding="{Binding ValueText}" Width="*"
+                                        Header="{Binding [FreezeValue], Source={x:Static services:LocalizationService.Instance}}" />
+                    <DataGridTextColumn Binding="{Binding Unit}" Width="*"
+                                        Header="{Binding [FreezeUnit], Source={x:Static services:LocalizationService.Instance}}" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </StackPanel>
+
+        <DataGrid Style="{StaticResource Data.Grid}" ItemsSource="{Binding Rows}"
+                  SelectedItem="{Binding SelectedRow, Mode=TwoWay}" SelectionMode="Single">
             <DataGrid.Columns>
                 <DataGridTextColumn Binding="{Binding Code}" Width="90"
                                     Header="{Binding [DtcCode], Source={x:Static services:LocalizationService.Instance}}" />
