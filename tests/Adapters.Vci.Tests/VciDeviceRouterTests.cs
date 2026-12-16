@@ -162,7 +162,7 @@ public class VciDeviceRouterTests
         params (uint ResponseId, Func<byte[], byte[]?> Respond)[] ecus) : IVciProvider
     {
         public FakeProvider(string id, VciVerificationLevel level, bool available = true, bool failOpen = false)
-            : this(id, level)
+            : this(id, level, Array.Empty<(uint ResponseId, Func<byte[], byte[]?> Respond)>())
         {
             IsAvailableOnThisPlatform = available;
             FailOpen = failOpen;
