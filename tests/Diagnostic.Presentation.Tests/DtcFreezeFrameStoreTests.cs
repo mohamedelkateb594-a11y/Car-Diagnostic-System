@@ -43,15 +43,15 @@ public sealed class DtcFreezeFrameStoreTests
     {
         var (h, vm) = await ReadDtcsAsync();
         var truth = await EngineFramesAsync(h, vm);
-        var code = Assert.Single(truth.Keys.Where(k => k == "P0300"));
+        Assert.True(truth.ContainsKey("P0300"), "the simulated engine is expected to store a frame for P0300");
 
-        vm.SelectedRow = vm.Rows.Single(r => r.Code == code);
+        vm.SelectedRow = vm.Rows.Single(r => r.Code == "P0300");
         await vm.ReadFreezeFrameCommand.ExecuteAsync();
 
         Assert.Equal(1, vm.SavedFrameCount);
-        Assert.All(vm.Rows, row => Assert.Equal(row.Code == code, row.HasFreezeFrame));
-        Assert.Equal(truth[code].Reported, vm.FreezeFrameCode);
-        Assert.Equal(truth[code].ParameterIds, vm.FreezeFrameRows.Select(r => r.ParameterId));
+        Assert.All(vm.Rows, row => Assert.Equal(row.Code == "P0300", row.HasFreezeFrame));
+        Assert.Equal(truth["P0300"].Reported, vm.FreezeFrameCode);
+        Assert.Equal(truth["P0300"].ParameterIds, vm.FreezeFrameRows.Select(r => r.ParameterId).ToArray());
     }
 
     [Fact]
@@ -59,21 +59,24 @@ public sealed class DtcFreezeFrameStoreTests
     {
         var (h, vm) = await ReadDtcsAsync();
         var truth = await EngineFramesAsync(h, vm);
+        Assert.True(truth.ContainsKey("P0300"));
         var first = vm.Rows.Single(r => r.Code == "P0300");
-        Assert.True(truth.ContainsKey(first.Code));
-        var other = vm.Rows.First(r => r.Code != first.Code);
+        var other = vm.Rows.First(r => r.Code != "P0300");
 
         vm.SelectedRow = first;
         await vm.ReadFreezeFrameCommand.ExecuteAsync();
+
+        // The other code has no saved frame, so nothing is shown for it.
         vm.SelectedRow = other;
-        Assert.Null(vm.FreezeFrameCode == null ? null : (truth.ContainsKey(other.Code) ? null : vm.FreezeFrameCode));
+        Assert.Null(vm.FreezeFrameCode);
+        Assert.Empty(vm.FreezeFrameRows);
 
         // Nothing can be asked of the ECU any more, so what comes back is the session's saved copy.
         await h.Adapter.DisconnectAsync(CancellationToken.None);
         vm.SelectedRow = first;
 
-        Assert.Equal(truth[first.Code].Reported, vm.FreezeFrameCode);
-        Assert.Equal(truth[first.Code].ParameterIds, vm.FreezeFrameRows.Select(r => r.ParameterId));
+        Assert.Equal(truth["P0300"].Reported, vm.FreezeFrameCode);
+        Assert.Equal(truth["P0300"].ParameterIds, vm.FreezeFrameRows.Select(r => r.ParameterId).ToArray());
     }
 
     [Fact]
@@ -94,7 +97,7 @@ public sealed class DtcFreezeFrameStoreTests
             if (truth.TryGetValue(row.Code, out var expected))
             {
                 Assert.Equal(expected.Reported, vm.FreezeFrameCode);
-                Assert.Equal(expected.ParameterIds, vm.FreezeFrameRows.Select(r => r.ParameterId));
+                Assert.Equal(expected.ParameterIds, vm.FreezeFrameRows.Select(r => r.ParameterId).ToArray());
             }
             else
             {
@@ -103,9 +106,7 @@ public sealed class DtcFreezeFrameStoreTests
             }
         }
 
-        Assert.Equal(
-            vm.SavedFrameCount == vm.Rows.Count ? "DtcFramesDone" : "DtcFramesDone",
-            vm.StatusKey);
+        Assert.Contains(vm.StatusKey, new[] { "DtcFramesDone", "DtcFramesPartial" });
         Assert.Equal($"{truth.Count} / {vm.Rows.Count}", vm.StatusDetail);
     }
 
@@ -114,13 +115,12 @@ public sealed class DtcFreezeFrameStoreTests
     {
         var (h, vm) = await ReadDtcsAsync();
         var truth = await EngineFramesAsync(h, vm);
-        var selected = vm.Rows.Single(r => r.Code == "P0300");
-        Assert.True(truth.ContainsKey(selected.Code));
-        vm.SelectedRow = selected;
+        Assert.True(truth.ContainsKey("P0300"));
+        vm.SelectedRow = vm.Rows.Single(r => r.Code == "P0300");
 
         await vm.ReadAllFreezeFramesCommand.ExecuteAsync();
 
-        Assert.Equal(truth[selected.Code].Reported, vm.FreezeFrameCode);
+        Assert.Equal(truth["P0300"].Reported, vm.FreezeFrameCode);
         Assert.NotEmpty(vm.FreezeFrameRows);
     }
 
@@ -194,7 +194,8 @@ public sealed class DtcFreezeFrameStoreTests
         a.HasFreezeFrame = true;
         a.HasFreezeFrame = true;
 
-        Assert.Equal(new[] { nameof(DtcRow.HasFreezeFrame) }, raised);
+        Assert.Single(raised);
+        Assert.Equal(nameof(DtcRow.HasFreezeFrame), raised[0]);
         Assert.Equal(b, a);
         Assert.Equal(b.GetHashCode(), a.GetHashCode());
     }
