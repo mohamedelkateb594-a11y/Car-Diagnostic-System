@@ -7,6 +7,7 @@ using Diagnostic.Desktop.ViewModels;
 using Diagnostic.Desktop.Views;
 using Diagnostic.Presentation;
 using Diagnostic.Presentation.Reports;
+using Diagnostic.Presentation.Services;
 using Diagnostic.Presentation.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -35,6 +36,11 @@ public static class ServiceRegistration
         // SWAP POINT: register the real backend here once a real VCI engine is selected.
         services.AddSingleton<IDiagnosticBackend, SimulatedBackend>();
         services.AddSingleton<IVciAdapter>(sp => sp.GetRequiredService<IDiagnosticBackend>().Adapter);
+
+        // SWAP POINT (with the backend above): clearing codes is not in IDiagnosticService. The simulated engine cannot
+        // clear, so this answers "Unsupported" and sends nothing; a real engine registers its own IDtcClearService.
+        services.AddSingleton<IDtcClearService, UnavailableDtcClearService>();
+        services.AddSingleton<IConfirmationService, WpfConfirmationService>();
 
         // The engine's trouble code descriptions come from the vehicle definition data (confirmed generic codes only).
         // The description service wraps whatever backend is registered; the backend keeps ownership of its service.
