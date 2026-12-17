@@ -1,6 +1,7 @@
 using Adapters.Abstractions;
 using Adapters.Mock;
 using Contracts;
+using Diagnostic.Core;
 
 namespace Diagnostic.Desktop.Composition;
 
@@ -27,6 +28,9 @@ public sealed class SimulatedBackend : IDiagnosticBackend
     public IVciAdapter Adapter => _service.ManagedAdapter;
 
     public IDiagnosticService Diagnostics => _service;
+
+    /// <summary>The same connection manager used by the diagnostic service; clear requests share its session and lock.</summary>
+    public VciConnectionManager Connection => _service.Connection;
 
     public ValueTask DisposeAsync() => _service.DisposeAsync();
 }

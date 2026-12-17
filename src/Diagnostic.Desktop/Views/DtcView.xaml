@@ -45,6 +45,9 @@
                 <!-- Reads the freeze frame of every listed code. -->
                 <Button Style="{StaticResource Button.Default}" Margin="8,0,0,0" Command="{Binding ReadAllFreezeFramesCommand}"
                         Content="{Binding [DtcReadAllFrames], Source={x:Static services:LocalizationService.Instance}}" />
+                <!-- Clears the codes in the vehicle after a Yes/No confirmation; enabled only once codes are listed. -->
+                <Button Style="{StaticResource Button.Default}" Margin="24,0,0,0" Command="{Binding ClearCommand}"
+                        Content="{Binding [DtcClear], Source={x:Static services:LocalizationService.Instance}}" />
             </StackPanel>
 
             <!-- Counts of what the ECU reported, taken from the rows below; no severity is invented. -->

@@ -28,6 +28,7 @@
     <ProjectReference Include="..\Diagnostic.Presentation\Diagnostic.Presentation.csproj" />
     <!-- Referenced only by Composition/SimulatedBackend.cs, the single place that knows the engine. -->
     <ProjectReference Include="..\Adapters.Mock\Adapters.Mock.csproj" />
+    <ProjectReference Include="..\Diagnostic.Core\Diagnostic.Core.csproj" />
     <!-- Vehicle definition data (Developer B). Used only through VehicleDataService (Composition/VehicleDataStartup.cs). -->
     <ProjectReference Include="..\VehicleData\VehicleData.csproj" />
   </ItemGroup>
