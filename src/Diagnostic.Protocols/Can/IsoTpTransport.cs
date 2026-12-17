@@ -22,6 +22,22 @@ public sealed record IsoTpOptions(uint RequestId, uint ResponseId, bool IsExtend
 
     /// <summary>Raw STmin byte advertised in our flow control.</summary>
     public byte ReceiveSeparationTime { get; init; }
+
+    /// <summary>
+    /// How long to wait for the next reply after a "response pending" reply (7F service 78); every further
+    /// pending reply starts this wait again. Temporary engineering default: it is NOT a verified P2*server
+    /// value. The real value is negotiated through DiagnosticSessionControl, which is not implemented.
+    /// </summary>
+    public TimeSpan PendingResponseTimeout { get; init; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>Most pending replies accepted for one request. More ends the exchange with a Timeout.</summary>
+    public int MaxPendingResponses { get; init; } = 64;
+
+    /// <summary>
+    /// Longest total wait, counted from the first pending reply, so that a chatty or stuck ECU cannot keep the
+    /// request open forever. Temporary engineering default.
+    /// </summary>
+    public TimeSpan MaxPendingWait { get; init; } = TimeSpan.FromSeconds(30);
 }
 
 public sealed class IsoTpTransport
@@ -51,8 +67,12 @@ public sealed class IsoTpTransport
     }
 
     /// <summary>
-    /// Sends one service payload and returns the reassembled response payload. A "response pending"
-    /// reply (7F, service, 78) is followed by waiting for the final response within the same timeout.
+    /// Sends one service payload and returns the reassembled response payload. The first reply must arrive
+    /// within <paramref name="timeout"/>. A "response pending" reply (7F, service, 78) is not a result: the
+    /// exchange keeps waiting, each pending reply restarting a wait of
+    /// <see cref="IsoTpOptions.PendingResponseTimeout"/>, until the final reply arrives or a limit is hit
+    /// (<see cref="IsoTpOptions.MaxPendingResponses"/>, <see cref="IsoTpOptions.MaxPendingWait"/>, silence
+    /// after a pending reply, or cancellation). Hitting a limit is a Timeout, never a success.
     /// A channel that is retired (see <see cref="CanChannelHealth"/>) is not used: nothing is sent and the
     /// result is a TransportError with the code CanChannelRetired.
     /// </summary>
@@ -66,6 +86,8 @@ public sealed class IsoTpTransport
         }
 
         byte[]? pending = null;
+        var pendingCount = 0;
+        long firstPendingAt = 0;
         using var deadline = new CancellationTokenSource(timeout, _time);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Token);
         try
@@ -97,6 +119,23 @@ public sealed class IsoTpTransport
                     }
 
                     pending = response.Value;
+                    if (pendingCount++ == 0)
+                    {
+                        firstPendingAt = _time.GetTimestamp();
+                    }
+
+                    var remaining = _options.MaxPendingWait - _time.GetElapsedTime(firstPendingAt);
+                    if (pendingCount > _options.MaxPendingResponses || remaining <= TimeSpan.Zero)
+                    {
+                        return Fail(
+                            OperationStatus.Timeout,
+                            "ResponsePendingLimit",
+                            $"Gave up after {pendingCount} pending replies ({ServiceResponse.Hex(pending)}).");
+                    }
+
+                    // Wait again for the next reply, but never past the overall limit.
+                    deadline.CancelAfter(
+                        remaining < _options.PendingResponseTimeout ? remaining : _options.PendingResponseTimeout);
                 }
             }
             finally

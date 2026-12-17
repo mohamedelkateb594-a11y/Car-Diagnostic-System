@@ -208,6 +208,8 @@ public sealed class MockVciAdapter : IVciAdapter, IEcuDiscoveryAdapter
         var service = request[0];
         return service switch
         {
+            0x02 when request.Length == 3 =>
+                SimulatedFreezeFrame.Sample.Respond(request) ?? Negative(service, 0x11),
             0x01 when request.Length == 2 => CurrentData(vehicle, request[1]),
             0x03 when request.Length == 1 => Dtcs(0x43, vehicle.StoredDtcs),
             0x07 when request.Length == 1 && vehicle.PendingDtcs is not null => Dtcs(0x47, vehicle.PendingDtcs),
