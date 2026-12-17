@@ -94,7 +94,7 @@ public sealed class DtcClearTests
     {
         var (h, vm, clear, _) = await ReadDtcsAsync();
         // This fixture does not advertise a freeze frame by default; opt in to the real sample ECU response.
-        h.Mock.Adapter.ResponseOverride = SimulatedFreezeFrame.Sample.Respond;
+        h.Mock.Adapter.ResponseOverride = Adapters.Mock.SimulatedFreezeFrame.Sample.Respond;
         await vm.ReadAllFreezeFramesCommand.ExecuteAsync();
         Assert.True(vm.SavedFrameCount > 0);
         var codesBefore = vm.Rows.Count;
