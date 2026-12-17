@@ -11,9 +11,8 @@ public sealed record DiagnosticOptions
     public TimeSpan AdapterGracePeriod { get; init; } = TimeSpan.FromMilliseconds(250);
 
     /// <summary>
-    /// Extra time the Core allows for an ECU that answers "response pending" (NRC 0x78) before its final reply.
-    /// It must not be shorter than the adapter's own pending limit (for ISO-TP: <c>IsoTpOptions.MaxPendingWait</c>,
-    /// 30 s by default), otherwise the Core gives up first. Temporary engineering default.
+    /// Extra time the Core allows for an ECU that answers response-pending (NRC 0x78) before its final reply.
+    /// Must cover the adapter's pending-response wait; this default matches the current ISO-TP limit.
     /// </summary>
     public TimeSpan ResponsePendingWait { get; init; } = TimeSpan.FromSeconds(30);
 
