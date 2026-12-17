@@ -1,5 +1,6 @@
 using Adapters.Abstractions;
 using Contracts;
+using Diagnostic.Core;
 using Diagnostic.Desktop.Navigation;
 using Diagnostic.Desktop.Services;
 using Diagnostic.Desktop.ViewModels;
@@ -34,7 +35,13 @@ public static class ServiceRegistration
         // SWAP POINT: register the real backend here once a real VCI engine is selected.
         services.AddSingleton<IDiagnosticBackend, SimulatedBackend>();
         services.AddSingleton<IVciAdapter>(sp => sp.GetRequiredService<IDiagnosticBackend>().Adapter);
-        services.AddSingleton<IDiagnosticService>(sp => sp.GetRequiredService<IDiagnosticBackend>().Diagnostics);
+
+        // The engine's trouble code descriptions come from the vehicle definition data (confirmed generic codes only).
+        // The description service wraps whatever backend is registered; the backend keeps ownership of its service.
+        services.AddSingleton<IDtcDefinitionSource, VehicleDataDtcDefinitionSource>();
+        services.AddSingleton<IDiagnosticService>(sp => new DtcDescribingDiagnosticService(
+            sp.GetRequiredService<IDiagnosticBackend>().Diagnostics,
+            sp.GetRequiredService<IDtcDefinitionSource>()));
 
         // One shared VehicleDataService, loaded when first resolved (App resolves it at start-up).
         services.AddSingleton(_ => VehicleDataStartup.Load(vehicleDataFilePath, vehicleDataSeedPath));

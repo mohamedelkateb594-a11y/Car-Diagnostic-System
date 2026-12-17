@@ -13,6 +13,11 @@
                            Text="{Binding [SimulatedBadge], Source={x:Static services:LocalizationService.Instance}}" />
             </Border>
 
+            <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,12,0,0" TextWrapping="Wrap"
+                       Text="{Binding [DtcDefHint], Source={x:Static services:LocalizationService.Instance}}" />
+            <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,4,0,0" TextWrapping="Wrap"
+                       Text="{Binding [DtcNoSeverity], Source={x:Static services:LocalizationService.Instance}}" />
+
             <TextBlock Margin="0,12,0,0" TextWrapping="Wrap"
                        Text="{Binding [DtcRunScanFirst], Source={x:Static services:LocalizationService.Instance}}">
                 <TextBlock.Style>
@@ -34,6 +39,25 @@
                           SelectedItem="{Binding SelectedEcu, Mode=TwoWay}" DisplayMemberPath="DisplayName" />
                 <Button Style="{StaticResource Button.Default}" Margin="8,0,0,0" Command="{Binding ReadCommand}"
                         Content="{Binding [DtcRead], Source={x:Static services:LocalizationService.Instance}}" />
+                <!-- Reads the freeze frame of the code selected in the list below and saves it for the session. -->
+                <Button Style="{StaticResource Button.Default}" Margin="8,0,0,0" Command="{Binding ReadFreezeFrameCommand}"
+                        Content="{Binding [FreezeRead], Source={x:Static services:LocalizationService.Instance}}" />
+                <!-- Reads the freeze frame of every listed code. -->
+                <Button Style="{StaticResource Button.Default}" Margin="8,0,0,0" Command="{Binding ReadAllFreezeFramesCommand}"
+                        Content="{Binding [DtcReadAllFrames], Source={x:Static services:LocalizationService.Instance}}" />
+            </StackPanel>
+
+            <!-- Counts of what the ECU reported, taken from the rows below; no severity is invented. -->
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                <TextBlock Style="{StaticResource Text.Secondary}"
+                           Text="{Binding [DtcStoredCount], Source={x:Static services:LocalizationService.Instance}}" />
+                <TextBlock Margin="6,0,24,0" Text="{Binding StoredCount}" />
+                <TextBlock Style="{StaticResource Text.Secondary}"
+                           Text="{Binding [DtcPendingCount], Source={x:Static services:LocalizationService.Instance}}" />
+                <TextBlock Margin="6,0,24,0" Text="{Binding PendingCount}" />
+                <TextBlock Style="{StaticResource Text.Secondary}"
+                           Text="{Binding [DtcColFrame], Source={x:Static services:LocalizationService.Instance}}" />
+                <TextBlock Margin="6,0,0,0" Text="{Binding SavedFrameCount}" />
             </StackPanel>
 
             <ProgressBar Height="4" Margin="0,12,0,0" IsIndeterminate="{Binding IsBusy}" />
@@ -48,19 +72,133 @@
             <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,0,0,12" TextWrapping="Wrap" Text="{Binding StatusDetail}" />
         </StackPanel>
 
-        <DataGrid Style="{StaticResource Data.Grid}" ItemsSource="{Binding Dtcs}">
+        <!-- Freeze frame of the selected code: shown when one is saved for it (what the ECU reported, nothing added). -->
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Visible" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding FreezeFrameCode}" Value="{x:Null}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Style="{StaticResource Text.Secondary}"
+                           Text="{Binding [FreezeTrigger], Source={x:Static services:LocalizationService.Instance}}" />
+                <TextBlock Margin="6,0,0,0" Text="{Binding FreezeFrameCode}" />
+            </StackPanel>
+            <DataGrid Style="{StaticResource Data.Grid}" MaxHeight="220" Margin="0,6,0,0" ItemsSource="{Binding FreezeFrameRows}">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Binding="{Binding Name}" Width="2*"
+                                        Header="{Binding [FreezeParam], Source={x:Static services:LocalizationService.Instance}}" />
+                    <DataGridTextColumn Binding="{Binding ValueText}" Width="*"
+                                        Header="{Binding [FreezeValue], Source={x:Static services:LocalizationService.Instance}}" />
+                    <DataGridTextColumn Binding="{Binding Unit}" Width="*"
+                                        Header="{Binding [FreezeUnit], Source={x:Static services:LocalizationService.Instance}}" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </StackPanel>
+
+        <DataGrid Style="{StaticResource Data.Grid}" ItemsSource="{Binding Rows}"
+                  SelectedItem="{Binding SelectedRow, Mode=TwoWay}" SelectionMode="Single">
             <DataGrid.Columns>
                 <DataGridTextColumn Binding="{Binding Code}" Width="90"
                                     Header="{Binding [DtcCode], Source={x:Static services:LocalizationService.Instance}}" />
-                <!-- The engine returns no DTC descriptions yet (no licensed text source); show a dash, not a guess. -->
-                <DataGridTextColumn Binding="{Binding Description, TargetNullValue=—}" Width="3*"
-                                    Header="{Binding [DtcDescription], Source={x:Static services:LocalizationService.Instance}}" />
+                <DataGridTemplateColumn Width="*"
+                                        Header="{Binding [DtcColSystem], Source={x:Static services:LocalizationService.Instance}}">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBlock Margin="6,2" TextWrapping="Wrap">
+                                <TextBlock.Text>
+                                    <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                                        <Binding Path="SystemKey" />
+                                        <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                                    </MultiBinding>
+                                </TextBlock.Text>
+                            </TextBlock>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Width="*"
+                                        Header="{Binding [DtcColState], Source={x:Static services:LocalizationService.Instance}}">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBlock Margin="6,2" TextWrapping="Wrap">
+                                <TextBlock.Text>
+                                    <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                                        <Binding Path="StateKey" />
+                                        <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                                    </MultiBinding>
+                                </TextBlock.Text>
+                            </TextBlock>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <!-- Marks the codes whose freeze frame has been read and is saved in this session. -->
+                <DataGridTemplateColumn Width="*"
+                                        Header="{Binding [DtcColFrame], Source={x:Static services:LocalizationService.Instance}}">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBlock Margin="6,2" TextWrapping="Wrap"
+                                       Visibility="{Binding HasFreezeFrame, Converter={StaticResource BoolToVis}}">
+                                <TextBlock.Text>
+                                    <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                                        <Binding Source="DtcFrameSaved" />
+                                        <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                                    </MultiBinding>
+                                </TextBlock.Text>
+                            </TextBlock>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <!-- The description is the engine's result (filled from the vehicle definition data). A code without a
+                     confirmed definition shows a dash and "No definition", never a guess. -->
+                <DataGridTemplateColumn Width="3*"
+                                        Header="{Binding [DtcDescription], Source={x:Static services:LocalizationService.Instance}}">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="6,2">
+                                <TextBlock TextWrapping="Wrap" Text="{Binding Description}"
+                                           Visibility="{Binding HasDescription, Converter={StaticResource BoolToVis}}" />
+                                <StackPanel Orientation="Horizontal"
+                                            Visibility="{Binding LacksDescription, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="— " />
+                                    <TextBlock>
+                                        <TextBlock.Text>
+                                            <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                                                <Binding Path="MissingKey" />
+                                                <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                                            </MultiBinding>
+                                        </TextBlock.Text>
+                                    </TextBlock>
+                                </StackPanel>
+                            </StackPanel>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Width="2*"
+                                        Header="{Binding [DefSourceLabel], Source={x:Static services:LocalizationService.Instance}}">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="6,2" Visibility="{Binding HasDescription, Converter={StaticResource BoolToVis}}">
+                                <TextBlock TextWrapping="Wrap" Text="{Binding SourceName}"
+                                           Visibility="{Binding HasSourceName, Converter={StaticResource BoolToVis}}" />
+                                <TextBlock TextWrapping="Wrap">
+                                    <TextBlock.Text>
+                                        <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                                            <Binding Path="SourceKey" />
+                                            <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                                        </MultiBinding>
+                                    </TextBlock.Text>
+                                </TextBlock>
+                            </StackPanel>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
                 <DataGridTextColumn Binding="{Binding Status}" Width="*"
                                     Header="{Binding [DtcStatus], Source={x:Static services:LocalizationService.Instance}}" />
-                <DataGridCheckBoxColumn Binding="{Binding IsConfirmed, Mode=OneWay}" Width="90"
-                                        Header="{Binding [DtcConfirmed], Source={x:Static services:LocalizationService.Instance}}" />
-                <DataGridCheckBoxColumn Binding="{Binding IsPending, Mode=OneWay}" Width="90"
-                                        Header="{Binding [DtcPending], Source={x:Static services:LocalizationService.Instance}}" />
             </DataGrid.Columns>
         </DataGrid>
     </DockPanel>

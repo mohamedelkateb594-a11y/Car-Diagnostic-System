@@ -1,3 +1,5 @@
+// CS0649: the fields of these structs are filled in by the kernel (ioctl, poll), not by this code.
+#pragma warning disable CS0649
 using System.Runtime.InteropServices;
 using System.Text;
 

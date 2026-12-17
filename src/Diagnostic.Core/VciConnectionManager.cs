@@ -134,7 +134,7 @@ public sealed class VciConnectionManager : IAsyncDisposable
 
                 return await AdapterGuard.ExecuteAsync(
                     send,
-                    _options.RequestTimeout + _options.AdapterGracePeriod,
+                    _options.RequestTimeout + _options.ResponsePendingWait + _options.AdapterGracePeriod,
                     Time,
                     _simulated,
                     token).ConfigureAwait(false);
