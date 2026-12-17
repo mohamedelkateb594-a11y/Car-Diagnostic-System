@@ -142,7 +142,7 @@
     <sys:String x:Key="DefLookup">Look up definitions</sys:String>
     <sys:String x:Key="DefState_NotLookedUp">Definitions have not been looked up yet. Use Read ECU information or Look up definitions.</sys:String>
     <sys:String x:Key="DefState_Unavailable">Vehicle definition data is unavailable. Nothing is shown in its place.</sys:String>
-    <sys:String x:Key="DefState_NoVehicle">No vehicle identity (make and model, or VIN) is available, so no definition can be looked up. Read the vehicle identity first.</sys:String>
+    <sys:String x:Key="DefState_NoVehicle">No vehicle identity (make and model, or VIN) is available, so no definition can be looked up. Read the vehicle identity or choose a vehicle on the Vehicle Selection screen.</sys:String>
     <sys:String x:Key="DefState_NoMatch">No vehicle definition matches this vehicle.</sys:String>
     <sys:String x:Key="DefState_Ambiguous">More than one vehicle definition matches equally well, so none is shown.</sys:String>
     <sys:String x:Key="DefState_Matched">Matched vehicle definition:</sys:String>
@@ -169,6 +169,20 @@
     <sys:String x:Key="DefMatchYes">Same name as the selected ECU</sys:String>
     <sys:String x:Key="DefMatchNo">Different name</sys:String>
     <sys:String x:Key="DefMatchNoEcu">No ECU selected</sys:String>
+
+    <sys:String x:Key="EcuSelHeading">Vehicle for the reference definitions</sys:String>
+    <sys:String x:Key="EcuSelHint">The vehicle is the one chosen on the Vehicle Selection screen. If nothing is chosen there, the vehicle identity of the current session is used. Nothing here is read from the ECU.</sys:String>
+    <sys:String x:Key="EcuSelCtx_Loading">Loading the vehicle lists…</sys:String>
+    <sys:String x:Key="EcuSelCtx_Unavailable">Vehicle definition data is unavailable, so no vehicle can be chosen.</sys:String>
+    <sys:String x:Key="EcuSelCtx_Empty">The definition data lists no vehicles, so none can be chosen.</sys:String>
+    <sys:String x:Key="EcuSelCtx_Chosen">A vehicle is chosen on the Vehicle Selection screen.</sys:String>
+    <sys:String x:Key="EcuSelCtx_None">No vehicle is chosen on the Vehicle Selection screen.</sys:String>
+    <sys:String x:Key="EcuSelChosen">Chosen vehicle</sys:String>
+    <sys:String x:Key="EcuSelVinHeading">VIN checked on the Vehicle Selection screen (offline, not read from the ECU)</sys:String>
+    <sys:String x:Key="DefVehicleLabel">Vehicle used for the lookup</sys:String>
+    <sys:String x:Key="DefVehicleSrcSelection">chosen on the Vehicle Selection screen</sys:String>
+    <sys:String x:Key="DefVehicleSrcSession">the vehicle identity of the current session</sys:String>
+    <sys:String x:Key="DefVehicleSrcSelectionVin">the VIN checked on the Vehicle Selection screen (no make or model chosen)</sys:String>
 
     <sys:String x:Key="SelHint">Choose a vehicle from the definition data, check a VIN or search trouble code definitions. Nothing on this screen is read from a vehicle.</sys:String>
     <sys:String x:Key="SelPickerHeading">Choose a vehicle (from the definition data)</sys:String>

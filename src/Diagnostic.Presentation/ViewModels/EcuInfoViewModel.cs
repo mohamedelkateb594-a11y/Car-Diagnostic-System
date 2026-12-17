@@ -50,13 +50,19 @@ public sealed record EcuDefinitionRow(
 /// <summary>
 /// Shows two clearly separate things for the ECU selected from the last full scan:
 /// (1) what the ECU itself reported, read through <see cref="IDiagnosticService.ReadEcuInfoAsync"/>, and
-/// (2) reference definitions for the vehicle, from <see cref="VehicleDataService"/>. The second never replaces,
-/// fills in or corrects the first. Read-only.
+/// (2) reference definitions for a vehicle, from <see cref="VehicleDataService"/>. The second never replaces,
+/// fills in or corrects the first. The vehicle for (2) is the make / model / year / engine chosen on the Vehicle
+/// Selection screen (<see cref="VehicleSelectionViewModel"/>), else the vehicle identity of the current session, else
+/// a VIN checked on the Vehicle Selection screen. Read-only.
 /// </summary>
 public sealed class EcuInfoViewModel : EcuScopedViewModel
 {
     /// <summary>Shown where there is no value. A missing value is never replaced by a default.</summary>
     public const string NoValue = "\u2014";
+
+    public const string SourceSelection = "DefVehicleSrcSelection";
+    public const string SourceSession = "DefVehicleSrcSession";
+    public const string SourceSelectionVin = "DefVehicleSrcSelectionVin";
 
     private readonly IDiagnosticService _diagnostics;
     private readonly VehicleDataService _vehicleData;
@@ -65,23 +71,30 @@ public sealed class EcuInfoViewModel : EcuScopedViewModel
     private IReadOnlyList<EcuDefinitionRow> _definitionRows = Array.Empty<EcuDefinitionRow>();
     private DefinitionState _definitionState = DefinitionState.NotLookedUp;
     private string? _definitionDetail;
+    private string? _definitionVehicleSourceKey;
     private string? _variantText;
     private string? _variantSourceName;
     private string? _variantVerificationKey;
     private bool _containsSampleData;
     private int? _definitionDataVersion;
 
+    /// <param name="selection">
+    /// The Vehicle Selection screen's view model (a singleton shared with that screen). Null only where no such screen
+    /// exists; then the session vehicle is the only source.
+    /// </param>
     public EcuInfoViewModel(
         IDiagnosticService diagnostics,
         AppSession session,
         VehicleDataService vehicleData,
         VehicleDataLoadStatus loadStatus,
+        VehicleSelectionViewModel? selection = null,
         ILogger<EcuInfoViewModel>? logger = null)
         : base(session, logger)
     {
         _diagnostics = diagnostics ?? throw new ArgumentNullException(nameof(diagnostics));
         _vehicleData = vehicleData ?? throw new ArgumentNullException(nameof(vehicleData));
         _loadStatus = loadStatus ?? throw new ArgumentNullException(nameof(loadStatus));
+        Selection = selection;
 
         ReadCommand = Track(new AsyncRelayCommand(
             ReadAsync, () => !IsBusy && Session.IsActive && SelectedEcu is not null));
@@ -96,6 +109,12 @@ public sealed class EcuInfoViewModel : EcuScopedViewModel
             }
         };
         Session.PropertyChanged += OnSessionChanged;
+
+        if (selection is not null)
+        {
+            selection.PropertyChanged += OnSelectionChanged;
+            selection.Makes.CollectionChanged += (_, _) => OnPropertyChanged(nameof(SelectionContextKey));
+        }
     }
 
     /// <summary>What the ECU reported (one row per field, each with its own engine status).</summary>
@@ -113,11 +132,91 @@ public sealed class EcuInfoViewModel : EcuScopedViewModel
     /// <summary>Source label of the rows above: the real engine, or the simulated one.</summary>
     public string LiveSourceKey => Session.IsSimulated ? "EcuSrcLiveSimulated" : "EcuSrcLive";
 
+    // ---- the choice made on the Vehicle Selection screen (read only here) ----
+
+    /// <summary>The Vehicle Selection screen's state: make / model / year / engine lists, VIN check, status.</summary>
+    public VehicleSelectionViewModel? Selection { get; }
+
+    /// <summary>
+    /// Loading / Unavailable / Empty / Chosen / None, from the Vehicle Selection screen. Resolved in the view.
+    /// </summary>
+    public string SelectionContextKey
+    {
+        get
+        {
+            if (Selection is null)
+            {
+                return "EcuSelCtx_None";
+            }
+
+            if (Selection.IsBusy)
+            {
+                return "EcuSelCtx_Loading";
+            }
+
+            if (!Selection.HasData)
+            {
+                return "EcuSelCtx_Unavailable";
+            }
+
+            if (Selection.Makes.Count == 0)
+            {
+                return "EcuSelCtx_Empty";
+            }
+
+            return HasChosenVehicle ? "EcuSelCtx_Chosen" : "EcuSelCtx_None";
+        }
+    }
+
+    /// <summary>A problem the Vehicle Selection screen reported (its own status key), else null.</summary>
+    public string? SelectionErrorKey => Selection?.StatusKey;
+
+    /// <summary>The service's own message for that problem, shown as-is.</summary>
+    public string? SelectionErrorDetail => Selection?.StatusDetail;
+
+    public bool HasSelectionError => !string.IsNullOrEmpty(Selection?.StatusKey);
+
+    public bool HasChosenVehicle =>
+        !string.IsNullOrWhiteSpace(Selection?.SelectedMake) && !string.IsNullOrWhiteSpace(Selection?.SelectedModel);
+
+    /// <summary>Make, model, year and engine as chosen, e.g. "Make Model 2019 Engine"; null when nothing is chosen.</summary>
+    public string? ChosenVehicleText => HasChosenVehicle
+        ? string.Join(
+            ' ',
+            new[]
+            {
+                Selection!.SelectedMake,
+                Selection.SelectedModel,
+                Selection.SelectedYear?.ToString(CultureInfo.InvariantCulture),
+                Selection.SelectedEngine,
+            }.Where(part => !string.IsNullOrWhiteSpace(part)))
+        : null;
+
+    /// <summary>A VIN that passed the offline structure check on the Vehicle Selection screen.</summary>
+    public bool HasSelectionVin => Selection is { VinIsValid: true };
+
+    // ---- reference definitions ----
+
     public DefinitionState DefinitionLookup => _definitionState;
 
     public string DefinitionStatusKey => $"DefState_{_definitionState}";
 
     public bool HasMatchedVariant => _definitionState == DefinitionState.Matched;
+
+    /// <summary>Where the vehicle of the last lookup came from. Null before a lookup.</summary>
+    public string? DefinitionVehicleSourceKey
+    {
+        get => _definitionVehicleSourceKey;
+        private set
+        {
+            if (SetProperty(ref _definitionVehicleSourceKey, value))
+            {
+                OnPropertyChanged(nameof(HasDefinitionVehicleSource));
+            }
+        }
+    }
+
+    public bool HasDefinitionVehicleSource => _definitionVehicleSourceKey is not null;
 
     /// <summary>Technical text from the data layer (error code and message) or a count; shown as-is.</summary>
     public string? DefinitionDetail
@@ -184,6 +283,39 @@ public sealed class EcuInfoViewModel : EcuScopedViewModel
         }
     }
 
+    // Any change of the choice or of the checked VIN makes the definitions found earlier stale.
+    private void OnSelectionChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(VehicleSelectionViewModel.SelectedMake):
+            case nameof(VehicleSelectionViewModel.SelectedModel):
+            case nameof(VehicleSelectionViewModel.SelectedYear):
+            case nameof(VehicleSelectionViewModel.SelectedEngine):
+                ClearDefinitions();
+                OnPropertyChanged(nameof(HasChosenVehicle));
+                OnPropertyChanged(nameof(ChosenVehicleText));
+                OnPropertyChanged(nameof(SelectionContextKey));
+                break;
+            case nameof(VehicleSelectionViewModel.VinStateKey):
+                ClearDefinitions();
+                OnPropertyChanged(nameof(HasSelectionVin));
+                break;
+            case nameof(VehicleSelectionViewModel.IsBusy):
+            case nameof(VehicleSelectionViewModel.HasData):
+                OnPropertyChanged(nameof(SelectionContextKey));
+                break;
+            case nameof(VehicleSelectionViewModel.StatusKey):
+            case nameof(VehicleSelectionViewModel.StatusDetail):
+                OnPropertyChanged(nameof(SelectionErrorKey));
+                OnPropertyChanged(nameof(SelectionErrorDetail));
+                OnPropertyChanged(nameof(HasSelectionError));
+                break;
+        }
+    }
+
+    // ---- the live read and reference definitions ----
+
     private Task ReadAsync() => RunBusyAsync(async () =>
     {
         var info = Session.Info;
@@ -222,6 +354,30 @@ public sealed class EcuInfoViewModel : EcuScopedViewModel
 
     private Task LookupDefinitionsAsync() => RunBusyAsync(LoadDefinitionsAsync);
 
+    // Priority: what the user chose on the Vehicle Selection screen; else the session vehicle; else a VIN checked
+    // there. Nothing else is ever assumed. A valid VIN from that screen accompanies a chosen vehicle.
+    private (string? Vin, string? Make, string? Model, int? Year, string? Engine, string SourceKey)? ResolveVehicle()
+    {
+        var selection = Selection;
+        var selectionVin = selection is { VinIsValid: true } ? selection.VinText?.Trim() : null;
+
+        if (HasChosenVehicle)
+        {
+            return (selectionVin, selection!.SelectedMake, selection.SelectedModel, selection.SelectedYear,
+                selection.SelectedEngine, SourceSelection);
+        }
+
+        var vehicle = Session.Vehicle;
+        if (vehicle is not null)
+        {
+            return (vehicle.Vin, vehicle.Make, vehicle.Model, vehicle.ModelYear, vehicle.Engine, SourceSession);
+        }
+
+        return string.IsNullOrWhiteSpace(selectionVin)
+            ? null
+            : (selectionVin, null, null, null, null, SourceSelectionVin);
+    }
+
     private async Task LoadDefinitionsAsync()
     {
         ClearDefinitions();
@@ -239,14 +395,17 @@ public sealed class EcuInfoViewModel : EcuScopedViewModel
         DefinitionDataVersion = _vehicleData.Definitions?.DataVersion;
         ContainsSampleData = _vehicleData.Definitions?.ContainsSampleData ?? false;
 
-        var vehicle = Session.Vehicle;
-        var hasVin = !string.IsNullOrWhiteSpace(vehicle?.Vin);
-        var hasMakeModel = !string.IsNullOrWhiteSpace(vehicle?.Make) && !string.IsNullOrWhiteSpace(vehicle?.Model);
-        if (vehicle is null || (!hasVin && !hasMakeModel))
+        var resolved = ResolveVehicle();
+        var hasVin = !string.IsNullOrWhiteSpace(resolved?.Vin);
+        var hasMakeModel = !string.IsNullOrWhiteSpace(resolved?.Make) && !string.IsNullOrWhiteSpace(resolved?.Model);
+        if (resolved is null || (!hasVin && !hasMakeModel))
         {
             SetState(DefinitionState.NoVehicle, null);
             return;
         }
+
+        var vehicle = resolved.Value;
+        DefinitionVehicleSourceKey = vehicle.SourceKey;
 
         try
         {
@@ -259,7 +418,7 @@ public sealed class EcuInfoViewModel : EcuScopedViewModel
             if (variants.Count == 0 && hasMakeModel)
             {
                 variants = await reader.SearchAsync(
-                    vehicle.Make, vehicle.Model, vehicle.ModelYear, vehicle.Engine, CancellationToken.None);
+                    vehicle.Make, vehicle.Model, vehicle.Year, vehicle.Engine, CancellationToken.None);
             }
 
             var ordered = variants.OrderByDescending(variant => variant.Confidence).ToList();
@@ -318,7 +477,9 @@ public sealed class EcuInfoViewModel : EcuScopedViewModel
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            var sourceKey = DefinitionVehicleSourceKey;
             ClearDefinitions();
+            DefinitionVehicleSourceKey = sourceKey;
             SetState(DefinitionState.Error, ex.Message);
         }
     }
@@ -349,6 +510,7 @@ public sealed class EcuInfoViewModel : EcuScopedViewModel
         VariantVerificationKey = null;
         ContainsSampleData = false;
         DefinitionDataVersion = null;
+        DefinitionVehicleSourceKey = null;
         SetState(DefinitionState.NotLookedUp, null);
     }
 

@@ -3,55 +3,115 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:services="clr-namespace:Diagnostic.Desktop.Services">
     <DockPanel>
-        <StackPanel DockPanel.Dock="Top">
-            <TextBlock Style="{StaticResource Text.Title}"
-                       Text="{Binding [NavEcuInfo], Source={x:Static services:LocalizationService.Instance}}" />
+        <ScrollViewer DockPanel.Dock="Top" MaxHeight="340" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <TextBlock Style="{StaticResource Text.Title}"
+                           Text="{Binding [NavEcuInfo], Source={x:Static services:LocalizationService.Instance}}" />
 
-            <Border Style="{StaticResource Badge.Border}"
-                    Visibility="{Binding Session.IsSimulated, Converter={StaticResource BoolToVis}}">
-                <TextBlock Foreground="{DynamicResource Brush.Accent.Text}"
-                           Text="{Binding [SimulatedBadge], Source={x:Static services:LocalizationService.Instance}}" />
-            </Border>
+                <Border Style="{StaticResource Badge.Border}"
+                        Visibility="{Binding Session.IsSimulated, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Foreground="{DynamicResource Brush.Accent.Text}"
+                               Text="{Binding [SimulatedBadge], Source={x:Static services:LocalizationService.Instance}}" />
+                </Border>
 
-            <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,12,0,0" TextWrapping="Wrap"
-                       Text="{Binding [EcuInfoHint], Source={x:Static services:LocalizationService.Instance}}" />
+                <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,12,0,0" TextWrapping="Wrap"
+                           Text="{Binding [EcuInfoHint], Source={x:Static services:LocalizationService.Instance}}" />
 
-            <TextBlock Margin="0,12,0,0" TextWrapping="Wrap"
-                       Text="{Binding [DtcRunScanFirst], Source={x:Static services:LocalizationService.Instance}}">
-                <TextBlock.Style>
-                    <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Secondary}">
-                        <Setter Property="Visibility" Value="Collapsed" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding HasScan}" Value="False">
-                                <Setter Property="Visibility" Value="Visible" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </TextBlock.Style>
-            </TextBlock>
+                <TextBlock Margin="0,12,0,0" TextWrapping="Wrap"
+                           Text="{Binding [DtcRunScanFirst], Source={x:Static services:LocalizationService.Instance}}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Secondary}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasScan}" Value="False">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
 
-            <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
-                <TextBlock VerticalAlignment="Center" Margin="0,0,8,0" Style="{StaticResource Text.Secondary}"
-                           Text="{Binding [DtcEcu], Source={x:Static services:LocalizationService.Instance}}" />
-                <ComboBox MinWidth="240" ItemsSource="{Binding AvailableEcus}"
-                          SelectedItem="{Binding SelectedEcu, Mode=TwoWay}" DisplayMemberPath="DisplayName" />
-                <Button Style="{StaticResource Button.Default}" Margin="8,0,0,0" Command="{Binding ReadCommand}"
-                        Content="{Binding [EcuInfoRead], Source={x:Static services:LocalizationService.Instance}}" />
-                <Button Style="{StaticResource Button.Default}" Margin="8,0,0,0" Command="{Binding LookupDefinitionsCommand}"
-                        Content="{Binding [DefLookup], Source={x:Static services:LocalizationService.Instance}}" />
+                <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                    <TextBlock VerticalAlignment="Center" Margin="0,0,8,0" Style="{StaticResource Text.Secondary}"
+                               Text="{Binding [DtcEcu], Source={x:Static services:LocalizationService.Instance}}" />
+                    <ComboBox MinWidth="240" ItemsSource="{Binding AvailableEcus}"
+                              SelectedItem="{Binding SelectedEcu, Mode=TwoWay}" DisplayMemberPath="DisplayName" />
+                    <Button Style="{StaticResource Button.Default}" Margin="8,0,0,0" Command="{Binding ReadCommand}"
+                            Content="{Binding [EcuInfoRead], Source={x:Static services:LocalizationService.Instance}}" />
+                    <Button Style="{StaticResource Button.Default}" Margin="8,0,0,0" Command="{Binding LookupDefinitionsCommand}"
+                            Content="{Binding [DefLookup], Source={x:Static services:LocalizationService.Instance}}" />
+                </StackPanel>
+
+                <!-- The vehicle for the reference definitions: chosen on the Vehicle Selection screen (read only here). -->
+                <TextBlock Style="{StaticResource Text.Secondary}" FontWeight="SemiBold" Margin="0,16,0,0" TextWrapping="Wrap"
+                           Text="{Binding [EcuSelHeading], Source={x:Static services:LocalizationService.Instance}}" />
+                <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,2,0,0" TextWrapping="Wrap"
+                           Text="{Binding [EcuSelHint], Source={x:Static services:LocalizationService.Instance}}" />
+                <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,6,0,0" TextWrapping="Wrap">
+                    <TextBlock.Text>
+                        <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                            <Binding Path="SelectionContextKey" />
+                            <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                        </MultiBinding>
+                    </TextBlock.Text>
+                </TextBlock>
+                <StackPanel Orientation="Horizontal" Visibility="{Binding HasChosenVehicle, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Style="{StaticResource Text.Secondary}"
+                               Text="{Binding [EcuSelChosen], Source={x:Static services:LocalizationService.Instance}}" />
+                    <TextBlock Style="{StaticResource Text.Secondary}" Text=": " />
+                    <TextBlock FontWeight="SemiBold" Text="{Binding ChosenVehicleText}" />
+                </StackPanel>
+                <StackPanel Visibility="{Binding HasSelectionError, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Foreground="{DynamicResource Brush.Accent.Text}" TextWrapping="Wrap">
+                        <TextBlock.Text>
+                            <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                                <Binding Path="SelectionErrorKey" />
+                                <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                            </MultiBinding>
+                        </TextBlock.Text>
+                    </TextBlock>
+                    <TextBlock Style="{StaticResource Text.Secondary}" TextWrapping="Wrap" Text="{Binding SelectionErrorDetail}" />
+                </StackPanel>
+                <StackPanel Margin="0,6,0,0" Visibility="{Binding HasSelectionVin, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Style="{StaticResource Text.Secondary}" FontWeight="SemiBold" TextWrapping="Wrap"
+                               Text="{Binding [EcuSelVinHeading], Source={x:Static services:LocalizationService.Instance}}" />
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Text.Secondary}"
+                                   Text="{Binding [SelVinWmi], Source={x:Static services:LocalizationService.Instance}}" />
+                        <TextBlock Style="{StaticResource Text.Secondary}" Text=": " />
+                        <TextBlock Text="{Binding Selection.VinWmi}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Text.Secondary}"
+                                   Text="{Binding [SelVinYears], Source={x:Static services:LocalizationService.Instance}}" />
+                        <TextBlock Style="{StaticResource Text.Secondary}" Text=": " />
+                        <TextBlock Text="{Binding Selection.VinYearsText}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Text.Secondary}">
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                                    <Binding Path="Selection.VinManufacturerKey" />
+                                    <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
+                        <TextBlock Margin="6,0,0,0" FontWeight="SemiBold" Text="{Binding Selection.VinManufacturerText}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <ProgressBar Height="4" Margin="0,12,0,0" IsIndeterminate="{Binding IsBusy}" />
+                <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,8,0,0" TextWrapping="Wrap">
+                    <TextBlock.Text>
+                        <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                            <Binding Path="StatusKey" />
+                            <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                        </MultiBinding>
+                    </TextBlock.Text>
+                </TextBlock>
+                <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,0,0,12" TextWrapping="Wrap" Text="{Binding StatusDetail}" />
             </StackPanel>
-
-            <ProgressBar Height="4" Margin="0,12,0,0" IsIndeterminate="{Binding IsBusy}" />
-            <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,8,0,0" TextWrapping="Wrap">
-                <TextBlock.Text>
-                    <MultiBinding Converter="{StaticResource LocalizeConverter}">
-                        <Binding Path="StatusKey" />
-                        <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
-                    </MultiBinding>
-                </TextBlock.Text>
-            </TextBlock>
-            <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,0,0,12" TextWrapping="Wrap" Text="{Binding StatusDetail}" />
-        </StackPanel>
+        </ScrollViewer>
 
         <Grid>
             <Grid.RowDefinitions>
@@ -127,6 +187,20 @@
                             </MultiBinding>
                         </TextBlock.Text>
                     </TextBlock>
+                    <StackPanel Orientation="Horizontal"
+                                Visibility="{Binding HasDefinitionVehicleSource, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Style="{StaticResource Text.Secondary}"
+                                   Text="{Binding [DefVehicleLabel], Source={x:Static services:LocalizationService.Instance}}" />
+                        <TextBlock Style="{StaticResource Text.Secondary}" Text=": " />
+                        <TextBlock Style="{StaticResource Text.Secondary}">
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                                    <Binding Path="DefinitionVehicleSourceKey" />
+                                    <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
+                    </StackPanel>
                     <TextBlock Style="{StaticResource Text.Secondary}" TextWrapping="Wrap" Text="{Binding DefinitionDetail}"
                                Visibility="{Binding HasDefinitionDetail, Converter={StaticResource BoolToVis}}" />
                     <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Accent.Text}"
