@@ -16,7 +16,6 @@ public class ReferenceVehicleIntegrationTests
         var services = new ServiceCollection();
         services.AddDesktopServices(
             Path.Combine(dir, "user", "vehicle-definitions.json"), VehicleDataStartup.DefaultSeedPath());
-        services.AddSingleton<ReferenceVehicleViewModel>();
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
     }
 

@@ -74,6 +74,7 @@ public static class ServiceRegistration
         services.AddSingleton<ConnectionViewModel>();
         services.AddSingleton<VehicleViewModel>();
         services.AddSingleton<VehicleSelectionViewModel>();
+        services.AddSingleton<ReferenceVehicleViewModel>();
         services.AddSingleton<ScanViewModel>();
         services.AddSingleton<DtcViewModel>();
         services.AddSingleton<LiveDataViewModel>();
