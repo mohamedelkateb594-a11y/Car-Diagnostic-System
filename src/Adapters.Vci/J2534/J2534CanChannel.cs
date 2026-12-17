@@ -231,7 +231,6 @@ public sealed class J2534CanChannel : ICanChannel, ICanChannelLinkState, IAsyncD
             while (!_stop)
             {
                 int status;
-                var queued = 0;
                 lock (_io)
                 {
                     batch.Clear();
@@ -241,7 +240,6 @@ public sealed class J2534CanChannel : ICanChannel, ICanChannelLinkState, IAsyncD
                         if (J2534CanFrames.TryFromMessage(message, out var frame))
                         {
                             _received.Writer.TryWrite(frame);
-                            queued++;
                         }
                     }
                 }
