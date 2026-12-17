@@ -13,6 +13,8 @@ public sealed class DtcFreezeFrameStoreTests
     private static async Task<(Harness Harness, DtcViewModel Vm)> ReadDtcsAsync()
     {
         var h = new Harness();
+        // These tests exercise the simulated sedan's stored frame; opt in to the sample responder explicitly.
+        h.Mock.Adapter.ResponseOverride = Adapters.Mock.SimulatedFreezeFrame.Sample.Respond;
         await h.ConnectAndScanAsync();
         var vm = new DtcViewModel(h.Diagnostics, h.Session);
         await vm.ReadCommand.ExecuteAsync();
