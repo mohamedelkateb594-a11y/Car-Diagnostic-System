@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Globalization;
 using System.Windows;
 using Diagnostic.Presentation.Mvvm;
@@ -50,6 +51,18 @@ public sealed class LocalizationService : ObservableObject
                 $"pack://application:,,,/Diagnostic.Desktop;component/Resources/Strings/Strings.{code}.xaml",
                 UriKind.Absolute)
         };
+
+        // The strings of the VCI status screen are in their own file, so the shared file stays as it is.
+        var vciStrings = new ResourceDictionary
+        {
+            Source = new Uri(
+                $"pack://application:,,,/Diagnostic.Desktop;component/Resources/Strings/Strings.Vci.{code}.xaml",
+                UriKind.Absolute)
+        };
+        foreach (DictionaryEntry entry in vciStrings)
+        {
+            strings[entry.Key] = entry.Value;
+        }
 
         Use(language, strings);
     }

@@ -28,6 +28,9 @@
     <ProjectReference Include="..\Diagnostic.Presentation\Diagnostic.Presentation.csproj" />
     <!-- Referenced only by Composition/SimulatedBackend.cs, the single place that knows the engine. -->
     <ProjectReference Include="..\Adapters.Mock\Adapters.Mock.csproj" />
+    <!-- Referenced only by Composition/RealVciBackend.cs: the real CAN layer and its Mock VCI provider. -->
+    <ProjectReference Include="..\Diagnostic.Core\Diagnostic.Core.csproj" />
+    <ProjectReference Include="..\Adapters.Vci\Adapters.Vci.csproj" />
     <!-- Vehicle definition data (Developer B). Used only through VehicleDataService (Composition/VehicleDataStartup.cs). -->
     <ProjectReference Include="..\VehicleData\VehicleData.csproj" />
   </ItemGroup>

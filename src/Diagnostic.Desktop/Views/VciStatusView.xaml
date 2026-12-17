@@ -1,0 +1,53 @@
+<UserControl x:Class="Diagnostic.Desktop.Views.VciStatusView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:services="clr-namespace:Diagnostic.Desktop.Services">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Style="{StaticResource Text.Title}"
+                       Text="{Binding [NavVciStatus], Source={x:Static services:LocalizationService.Instance}}" />
+            <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,8,0,0" TextWrapping="Wrap"
+                       Text="{Binding [VciStatusHint], Source={x:Static services:LocalizationService.Instance}}" />
+
+            <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,16,0,0">
+                <Run Text="{Binding [VciStateLabel], Source={x:Static services:LocalizationService.Instance}, Mode=OneWay}" /><Run Text=": " />
+            </TextBlock>
+            <TextBlock FontWeight="Bold" Foreground="{DynamicResource Brush.Text.Primary}" TextWrapping="Wrap">
+                <TextBlock.Text>
+                    <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                        <Binding Path="StateKey" />
+                        <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                    </MultiBinding>
+                </TextBlock.Text>
+            </TextBlock>
+
+            <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,8,0,0" TextWrapping="Wrap">
+                <Run Text="{Binding [VciAdapterLabel], Source={x:Static services:LocalizationService.Instance}, Mode=OneWay}" /><Run Text=": " /><Run Text="{Binding AdapterId, Mode=OneWay}" />
+            </TextBlock>
+
+            <StackPanel Orientation="Horizontal" Margin="0,16,0,12">
+                <Button Style="{StaticResource Button.Default}" Command="{Binding SimulateUnplugCommand}"
+                        Visibility="{Binding CanSimulateUnplug, Converter={StaticResource BoolToVis}}"
+                        Content="{Binding [VciSimulateUnplug], Source={x:Static services:LocalizationService.Instance}}" />
+                <Button Style="{StaticResource Button.Default}" Margin="8,0,0,0" Command="{Binding ClearLogCommand}"
+                        Content="{Binding [VciClearLog], Source={x:Static services:LocalizationService.Instance}}" />
+            </StackPanel>
+
+            <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,0,0,4"
+                       Text="{Binding [VciLogHeading], Source={x:Static services:LocalizationService.Instance}}" />
+        </StackPanel>
+
+        <ListBox ItemsSource="{Binding Entries}"
+                 Background="{DynamicResource Brush.Surface}"
+                 Foreground="{DynamicResource Brush.Text.Primary}"
+                 BorderBrush="{DynamicResource Brush.Border}">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <TextBlock TextWrapping="Wrap" FontFamily="Consolas">
+                        <Run Text="{Binding TimeText, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Level, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Event, Mode=OneWay}" /><Run Text=": " /><Run Text="{Binding Message, Mode=OneWay}" />
+                    </TextBlock>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </DockPanel>
+</UserControl>
