@@ -1,0 +1,17 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <sys:String x:Key="NavVciStatus">VCI Status and Log</sys:String>
+    <sys:String x:Key="VciStatusHint">State of the VCI connection and its log. A lost connection is retried automatically; when it is restored a new diagnostic session starts. While the connection is lost, no screen can read from the vehicle.</sys:String>
+    <sys:String x:Key="VciStateLabel">Connection state</sys:String>
+    <sys:String x:Key="VciAdapterLabel">Device</sys:String>
+    <sys:String x:Key="VciNoAdapter">none</sys:String>
+    <sys:String x:Key="VciState_Disconnected">Disconnected</sys:String>
+    <sys:String x:Key="VciState_Connecting">Connecting…</sys:String>
+    <sys:String x:Key="VciState_Connected">Connected</sys:String>
+    <sys:String x:Key="VciState_Reconnecting">Connection lost — reconnecting…</sys:String>
+    <sys:String x:Key="VciState_Failed">Connection failed</sys:String>
+    <sys:String x:Key="VciSimulateUnplug">Simulate unplug (simulated device only)</sys:String>
+    <sys:String x:Key="VciClearLog">Clear log</sys:String>
+    <sys:String x:Key="VciLogHeading">Connection log</sys:String>
+</ResourceDictionary>

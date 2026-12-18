@@ -46,6 +46,7 @@ public sealed class LocalizationService : ObservableObject
         var code = language == AppLanguage.Arabic ? "ar" : "en";
         var strings = Load($"Strings.{code}.xaml");
         strings.MergedDictionaries.Add(Load($"Reference.{code}.xaml"));
+        strings.MergedDictionaries.Add(Load($"Strings.Vci.{code}.xaml"));
 
         Use(language, strings);
     }
