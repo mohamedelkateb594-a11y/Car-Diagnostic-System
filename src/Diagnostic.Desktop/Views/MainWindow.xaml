@@ -89,8 +89,9 @@
             </DockPanel>
         </Border>
 
-        <ContentControl Grid.Column="1"
-                        Margin="24"
-                        Content="{Binding Navigation.Current}" />
+        <DockPanel Grid.Column="1" Margin="24">
+            <views:ReferenceVehicleBar x:Name="ReferenceBar" DockPanel.Dock="Top" />
+            <ContentControl Content="{Binding Navigation.Current}" />
+        </DockPanel>
     </Grid>
 </Window>

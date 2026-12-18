@@ -1,0 +1,33 @@
+<UserControl x:Class="Diagnostic.Desktop.Views.ReferenceVehicleBar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:services="clr-namespace:Diagnostic.Desktop.Services">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    </UserControl.Resources>
+
+    <StackPanel Margin="0,0,0,12">
+        <WrapPanel>
+            <TextBlock VerticalAlignment="Center" Margin="0,0,8,0" Style="{StaticResource Text.Secondary}"
+                       Text="{Binding [RefTitle], Source={x:Static services:LocalizationService.Instance}}" />
+            <Button Style="{StaticResource Button.Default}" Command="{Binding LoadCommand}"
+                    Content="{Binding [RefLoad], Source={x:Static services:LocalizationService.Instance}}" />
+            <ComboBox MinWidth="260" Margin="8,0,0,0" VerticalAlignment="Center" DisplayMemberPath="Text"
+                      ItemsSource="{Binding Candidates}" SelectedItem="{Binding SelectedCandidate, Mode=TwoWay}" />
+            <Button Style="{StaticResource Button.Default}" Margin="8,0,0,0" Command="{Binding UseCommand}"
+                    Content="{Binding [RefUse], Source={x:Static services:LocalizationService.Instance}}" />
+            <Button Style="{StaticResource Button.Default}" Margin="8,0,0,0" Command="{Binding ClearCommand}"
+                    Content="{Binding [RefClear], Source={x:Static services:LocalizationService.Instance}}" />
+        </WrapPanel>
+
+        <TextBlock Margin="0,4,0,0" Style="{StaticResource Text.Secondary}" TextWrapping="Wrap"
+                   Visibility="{Binding HasNoMatch, Converter={StaticResource BoolToVisibility}}"
+                   Text="{Binding [RefNoMatch], Source={x:Static services:LocalizationService.Instance}}" />
+
+        <StackPanel Margin="0,4,0,0" Visibility="{Binding HasActive, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding ActiveText, Mode=OneWay}" />
+            <TextBlock Style="{StaticResource Text.Secondary}" TextWrapping="Wrap"
+                       Text="{Binding [RefUnverified], Source={x:Static services:LocalizationService.Instance}}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

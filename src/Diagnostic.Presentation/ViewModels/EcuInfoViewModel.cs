@@ -64,6 +64,7 @@ public sealed class EcuInfoViewModel : EcuScopedViewModel
 
     private IReadOnlyList<EcuDefinitionRow> _definitionRows = Array.Empty<EcuDefinitionRow>();
     private DefinitionState _definitionState = DefinitionState.NotLookedUp;
+    private bool _fromReference;
     private string? _definitionDetail;
     private string? _variantText;
     private string? _variantSourceName;
@@ -115,7 +116,10 @@ public sealed class EcuInfoViewModel : EcuScopedViewModel
 
     public DefinitionState DefinitionLookup => _definitionState;
 
-    public string DefinitionStatusKey => $"DefState_{_definitionState}";
+    /// <summary>A match that came from the user's own choice is labelled as such.</summary>
+    public string DefinitionStatusKey => _definitionState == DefinitionState.Matched && _fromReference
+        ? "DefState_MatchedManual"
+        : $"DefState_{_definitionState}";
 
     public bool HasMatchedVariant => _definitionState == DefinitionState.Matched;
 
@@ -173,7 +177,7 @@ public sealed class EcuInfoViewModel : EcuScopedViewModel
 
     private void OnSessionChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(AppSession.Vehicle))
+        if (e.PropertyName is nameof(AppSession.Vehicle) or nameof(AppSession.ReferenceVehicle))
         {
             // The definitions were matched to a vehicle that is no longer the current one.
             ClearDefinitions();
@@ -239,10 +243,11 @@ public sealed class EcuInfoViewModel : EcuScopedViewModel
         DefinitionDataVersion = _vehicleData.Definitions?.DataVersion;
         ContainsSampleData = _vehicleData.Definitions?.ContainsSampleData ?? false;
 
+        var reference = Session.ReferenceVehicle;
         var vehicle = Session.Vehicle;
         var hasVin = !string.IsNullOrWhiteSpace(vehicle?.Vin);
         var hasMakeModel = !string.IsNullOrWhiteSpace(vehicle?.Make) && !string.IsNullOrWhiteSpace(vehicle?.Model);
-        if (vehicle is null || (!hasVin && !hasMakeModel))
+        if (reference is null && (vehicle is null || (!hasVin && !hasMakeModel)))
         {
             SetState(DefinitionState.NoVehicle, null);
             return;
@@ -251,15 +256,23 @@ public sealed class EcuInfoViewModel : EcuScopedViewModel
         try
         {
             IReadOnlyList<VehicleVariantInfo> variants = Array.Empty<VehicleVariantInfo>();
-            if (hasVin)
+            if (reference is not null)
             {
-                variants = await reader.FindByVinAsync(vehicle.Vin!, CancellationToken.None);
+                // The user's explicit choice replaces the search; the car's own identity is left untouched.
+                variants = new[] { reference };
             }
-
-            if (variants.Count == 0 && hasMakeModel)
+            else
             {
-                variants = await reader.SearchAsync(
-                    vehicle.Make, vehicle.Model, vehicle.ModelYear, vehicle.Engine, CancellationToken.None);
+                if (hasVin)
+                {
+                    variants = await reader.FindByVinAsync(vehicle!.Vin!, CancellationToken.None);
+                }
+
+                if (variants.Count == 0 && hasMakeModel)
+                {
+                    variants = await reader.SearchAsync(
+                        vehicle!.Make, vehicle.Model, vehicle.ModelYear, vehicle.Engine, CancellationToken.None);
+                }
             }
 
             var ordered = variants.OrderByDescending(variant => variant.Confidence).ToList();
@@ -313,6 +326,7 @@ public sealed class EcuInfoViewModel : EcuScopedViewModel
             }
 
             _definitionRows = rows;
+            _fromReference = reference is not null;
             SetState(DefinitionState.Matched, null);
             RefreshNameMatches();
         }
@@ -350,6 +364,7 @@ public sealed class EcuInfoViewModel : EcuScopedViewModel
         ContainsSampleData = false;
         DefinitionDataVersion = null;
         SetState(DefinitionState.NotLookedUp, null);
+        _fromReference = false;
     }
 
     private void SetState(DefinitionState state, string? detail)

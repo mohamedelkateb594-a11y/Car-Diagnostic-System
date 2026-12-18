@@ -44,15 +44,18 @@ public sealed class LocalizationService : ObservableObject
     public void Apply(AppLanguage language)
     {
         var code = language == AppLanguage.Arabic ? "ar" : "en";
-        var strings = new ResourceDictionary
-        {
-            Source = new Uri(
-                $"pack://application:,,,/Diagnostic.Desktop;component/Resources/Strings/Strings.{code}.xaml",
-                UriKind.Absolute)
-        };
+        var strings = Load($"Strings.{code}.xaml");
+        strings.MergedDictionaries.Add(Load($"Reference.{code}.xaml"));
 
         Use(language, strings);
     }
+
+    private static ResourceDictionary Load(string fileName) => new()
+    {
+        Source = new Uri(
+            $"pack://application:,,,/Diagnostic.Desktop;component/Resources/Strings/{fileName}",
+            UriKind.Absolute)
+    };
 
     public void Toggle()
         => Apply(_current == AppLanguage.English ? AppLanguage.Arabic : AppLanguage.English);
