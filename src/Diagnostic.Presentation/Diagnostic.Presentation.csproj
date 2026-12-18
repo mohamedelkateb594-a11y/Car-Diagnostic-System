@@ -21,6 +21,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Contracts\Contracts.csproj" />
     <ProjectReference Include="..\Adapters.Abstractions\Adapters.Abstractions.csproj" />
+    <!-- Connection state and connection log (VciStatusViewModel). Core has no WPF either. -->
+    <ProjectReference Include="..\Diagnostic.Core\Diagnostic.Core.csproj" />
     <!-- Vehicle definition data (Developer B). Used only by EcuInfoViewModel, through VehicleDataService. -->
     <ProjectReference Include="..\VehicleData\VehicleData.csproj" />
   </ItemGroup>

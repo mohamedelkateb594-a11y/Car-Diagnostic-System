@@ -69,6 +69,13 @@ public sealed class MainViewModel : ViewModelBase
     {
         Register("dashboard", "NavDashboard", null);
         Register("connection", "NavConnection", "C-102");
+
+        // Only listed when the backend supplies it (the real VCI layer); there is no placeholder for it.
+        if (_screens.ContainsKey("vcistatus"))
+        {
+            Register("vcistatus", "NavVciStatus", null);
+        }
+
         Register("vehicle", "NavVehicle", "C-103");
         Register("vehicleselect", "NavVehicleSelect", null);
         Register("scan", "NavScan", "C-104");
