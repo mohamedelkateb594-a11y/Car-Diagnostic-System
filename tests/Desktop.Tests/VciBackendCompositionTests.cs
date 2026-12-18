@@ -1,5 +1,8 @@
 using System.IO;
 using Adapters.Abstractions;
+using Adapters.Vci;
+using Adapters.Vci.J2534;
+using Adapters.Vci.Simulated;
 using Contracts;
 using Diagnostic.Core;
 using Diagnostic.Desktop.Composition;
@@ -44,6 +47,16 @@ public class VciBackendCompositionTests
             Assert.True(DateTime.UtcNow < deadline, "Timed out waiting for the condition.");
             await Task.Delay(50);
         }
+    }
+
+    [Fact]
+    public void The_real_backend_offers_socketcan_j2534_and_the_simulated_mock_devices()
+    {
+        var providers = RealVciBackend.CreateProviders(new MockCanProvider());
+
+        Assert.Contains(providers, p => p is SocketCanProvider);
+        Assert.Contains(providers, p => p is J2534Provider);
+        Assert.Contains(providers, p => p is MockCanProvider);
     }
 
     [Fact]
