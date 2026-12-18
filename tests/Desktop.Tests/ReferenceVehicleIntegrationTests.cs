@@ -20,7 +20,7 @@ public class ReferenceVehicleIntegrationTests
     }
 
     [Fact]
-    public async Task TheChosenVehicle_DrivesEcuInfo_IsLabelledManual_AndCanBeRemoved()
+    public async Task TheChosenVehicle_RefreshesEcuInfoByItself_IsLabelledManual_AndCanBeRemoved()
     {
         var dir = Path.Combine(Path.GetTempPath(), "reference-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
@@ -39,18 +39,22 @@ public class ReferenceVehicleIntegrationTests
             await reference.LoadCommand.ExecuteAsync();
             Assert.NotEmpty(reference.Candidates);
             Assert.Null(session.ReferenceVehicle); // nothing is chosen automatically
+            Assert.Equal(DefinitionState.NotLookedUp, ecuInfo.DefinitionLookup);
 
             reference.SelectedCandidate = reference.Candidates[0];
             await reference.UseCommand.ExecuteAsync();
-            await ecuInfo.LookupDefinitionsCommand.ExecuteAsync();
 
+            // No lookup button was pressed: the screen follows the choice by itself.
+            await ecuInfo.PendingRefresh;
             Assert.Equal(DefinitionState.Matched, ecuInfo.DefinitionLookup);
             Assert.Equal("DefState_MatchedManual", ecuInfo.DefinitionStatusKey);
             Assert.Equal(reference.ActiveText, ecuInfo.VariantText);
             Assert.Null(session.Vehicle); // the car's identity is never filled from the choice
 
             await reference.ClearCommand.ExecuteAsync();
-            Assert.Equal(DefinitionState.NotLookedUp, ecuInfo.DefinitionLookup);
+            await ecuInfo.PendingRefresh;
+            Assert.Equal(DefinitionState.NoVehicle, ecuInfo.DefinitionLookup);
+            Assert.Empty(ecuInfo.EcuDefinitions);
             Assert.False(reference.HasActive);
         }
         finally
@@ -82,6 +86,9 @@ public class ReferenceVehicleIntegrationTests
             .OfType<string>()
             .ToHashSet();
 
-        Assert.True(Keys("Reference.en.xaml").SetEquals(Keys("Reference.ar.xaml")));
+        var english = Keys("Reference.en.xaml");
+        Assert.True(english.SetEquals(Keys("Reference.ar.xaml")));
+        Assert.Contains("EcuInfoNoSession", english);
+        Assert.Contains("EcuInfoNotRead", english);
     }
 }
