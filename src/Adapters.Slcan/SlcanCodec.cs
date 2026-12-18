@@ -16,7 +16,7 @@ public static class SlcanCodec
         if (frame.Id > maxId || frame.Data.Length > 8)
             throw new ArgumentException("Not a classical CAN frame.", nameof(frame));
         var id = frame.IsExtended ? $"T{frame.Id:X8}" : $"t{frame.Id:X3}";
-        return $"{id}{frame.Data.Length}{Convert.ToHexString(frame.Data)}\\r";
+        return $"{id}{frame.Data.Length}{Convert.ToHexString(frame.Data)}\r";
     }
 
     public static bool TryDecode(string line, [NotNullWhen(true)] out CanFrame? frame)
