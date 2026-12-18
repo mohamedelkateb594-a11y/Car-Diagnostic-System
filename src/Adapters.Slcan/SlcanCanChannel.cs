@@ -10,7 +10,7 @@ public enum SlcanBitrate { Kbps250 = 5, Kbps500 = 6 }
 /// <summary>SLCAN serial CAN channel. No real hardware validation is implied.</summary>
 public sealed class SlcanCanChannel : ICanChannel, IAsyncDisposable
 {
-    private const char Bell = '\\a';
+    private const char Bell = '\a';
     private const int MaxLineLength = 64;
     private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(100);
     private readonly Stream _stream;
@@ -47,11 +47,11 @@ public sealed class SlcanCanChannel : ICanChannel, IAsyncDisposable
         var channel = new SlcanCanChannel(stream, owner);
         try
         {
-            channel.Write("C\\r");
+            channel.Write("C\r");
             Thread.Sleep(Settle);
             channel.Drain();
-            channel.Write($"S{(int)bitrate}\\r");
-            channel.Write("O\\r");
+            channel.Write($"S{(int)bitrate}\r");
+            channel.Write("O\r");
             Thread.Sleep(Settle);
             while (channel._received.Reader.TryRead(out var frame))
                 if (frame is null) throw new IOException("The adapter rejected the bit rate or open command.");
@@ -95,8 +95,8 @@ public sealed class SlcanCanChannel : ICanChannel, IAsyncDisposable
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         Interlocked.Exchange(ref _linkUp, 0);
-        try { Write("C\\r"); }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException or TimeoutException or ObjectDisposedException) { }
+        try { Write("C\r"); }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or TimeoutException) { }
         await _stop.CancelAsync().ConfigureAwait(false);
         await _stream.DisposeAsync().ConfigureAwait(false);
         _owner?.Dispose();
@@ -127,7 +127,7 @@ public sealed class SlcanCanChannel : ICanChannel, IAsyncDisposable
                 foreach (var c in buffer.Take(read).Select(b => (char)b))
                 {
                     if (c == Bell) { line.Clear(); _received.Writer.TryWrite(null); }
-                    else if (c == '\\r')
+                    else if (c == '\r')
                     {
                         if (SlcanCodec.TryDecode(line.ToString(), out var frame)) _received.Writer.TryWrite(frame);
                         line.Clear();
