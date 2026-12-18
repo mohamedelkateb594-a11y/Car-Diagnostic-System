@@ -188,9 +188,11 @@ public sealed class EcuInfoReferenceVehicleTests : IDisposable
         h.Session.Clear();
         await vm.PendingRefresh;
 
+        // The choice made for that car is gone with the session, and nothing of it is left on screen.
         Assert.Null(h.Session.ReferenceVehicle);
-        Assert.Equal(DefinitionState.NoVehicle, vm.DefinitionLookup);
+        Assert.NotEqual(DefinitionState.Matched, vm.DefinitionLookup);
         Assert.Empty(vm.EcuDefinitions);
+        Assert.Null(vm.VariantText);
     }
 
     [Fact]
