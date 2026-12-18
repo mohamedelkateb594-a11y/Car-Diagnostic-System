@@ -8,4 +8,6 @@
     <sys:String x:Key="RefNoMatch">لا توجد تعريفات مطابقة لاختيار السيارة الحالي.</sys:String>
     <sys:String x:Key="RefUnverified">اختيار يدوي، غير متحقق منه مع السيارة المتصلة.</sys:String>
     <sys:String x:Key="DefState_MatchedManual">تُعرض السيارة المرجعية التي اخترتها (غير متحقق منها مع السيارة).</sys:String>
+    <sys:String x:Key="EcuInfoNoSession">غير متصل. اتصل بسيارة لقراءة معلومات الوحدة. التعريفات المرجعية أدناه لا تحتاج إلى اتصال.</sys:String>
+    <sys:String x:Key="EcuInfoNotRead">لم تُقرأ هذه الوحدة بعد. اضغط «قراءة» لطلب بيانات تعريفها.</sys:String>
 </ResourceDictionary>
