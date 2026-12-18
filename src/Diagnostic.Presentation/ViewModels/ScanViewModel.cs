@@ -26,6 +26,7 @@ public sealed class ScanViewModel : OperationScreenViewModel
         Session = session ?? throw new ArgumentNullException(nameof(session));
         ObserveSession(Session);
         Session.PropertyChanged += OnSessionChanged;
+        Rows.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasRows));
 
         RunCommand = Track(new AsyncRelayCommand(RunAsync, () => !IsBusy && Session.IsActive));
     }
@@ -33,6 +34,8 @@ public sealed class ScanViewModel : OperationScreenViewModel
     public AppSession Session { get; }
 
     public ObservableCollection<EcuRow> Rows { get; } = new();
+
+    public bool HasRows => Rows.Count > 0;
 
     public AsyncRelayCommand RunCommand { get; }
 
