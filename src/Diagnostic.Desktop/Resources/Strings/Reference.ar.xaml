@@ -10,4 +10,7 @@
     <sys:String x:Key="DefState_MatchedManual">تُعرض السيارة المرجعية التي اخترتها (غير متحقق منها مع السيارة).</sys:String>
     <sys:String x:Key="EcuInfoNoSession">غير متصل. اتصل بسيارة لقراءة معلومات الوحدة. التعريفات المرجعية أدناه لا تحتاج إلى اتصال.</sys:String>
     <sys:String x:Key="EcuInfoNotRead">لم تُقرأ هذه الوحدة بعد. اضغط «قراءة» لطلب بيانات تعريفها.</sys:String>
+    <sys:String x:Key="ScanSelectHint">اضغط على وحدة استجابت لاستخدامها في شاشات الأعطال والبيانات المباشرة وFreeze Frame ومعلومات الوحدة. كل شاشة تقرأ الوحدة المختارة فقط.</sys:String>
+    <sys:String x:Key="ScanNoSelection">لم تُختر وحدة. شغّل المسح ثم اختر وحدة استجابت.</sys:String>
+    <sys:String x:Key="ScanNotSelectable">هذه الوحدة لم تستجب في آخر مسح، فلا يمكن اختيارها.</sys:String>
 </ResourceDictionary>
