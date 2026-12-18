@@ -8,6 +8,6 @@
     <PackageReference Include="System.IO.Ports" Version="10.0.0" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\\Diagnostic.Protocols\\Diagnostic.Protocols.csproj" />
+    <ProjectReference Include="..\Diagnostic.Protocols\Diagnostic.Protocols.csproj" />
   </ItemGroup>
 </Project>
