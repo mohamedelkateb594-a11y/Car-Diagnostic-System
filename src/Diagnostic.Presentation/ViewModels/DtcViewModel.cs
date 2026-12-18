@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Globalization;
 using Contracts;
 using Diagnostic.Presentation.Mvvm;
+using Diagnostic.Presentation.Services;
 using Microsoft.Extensions.Logging;
 using VehicleData;
 
@@ -99,12 +100,14 @@ public sealed record DtcRow(
 /// <summary>
 /// Reads and shows DTCs, and the freeze frames of those codes. A frame read from the ECU is saved for its code for the
 /// rest of the session (until the codes are read again or the session ends), so selecting the code again shows it
-/// without asking the ECU. Read-only: clearing DTCs is not in the approved contracts.
+/// without asking the ECU. Codes can be cleared only after an explicit confirmation, through <see cref="IDtcClearService"/>.
 /// </summary>
 public sealed class DtcViewModel : EcuScopedViewModel
 {
     private readonly IDiagnosticService _diagnostics;
     private readonly VehicleDataService? _vehicleData;
+    private readonly IDtcClearService? _clearService;
+    private readonly IConfirmationService? _confirmation;
 
     // Frames saved in this session, by the code they were read for. They hold exactly what the ECU returned.
     private readonly Dictionary<string, FreezeFrameSnapshot> _frames = new(StringComparer.OrdinalIgnoreCase);
@@ -119,15 +122,21 @@ public sealed class DtcViewModel : EcuScopedViewModel
     /// Used only to name the data source of a description and to tell "no definition" from "no definition data".
     /// It never supplies a description: those come from the engine's result.
     /// </param>
+    /// <param name="clearService">Clears the codes in the vehicle. Without it (or without <paramref name="confirmation"/>) the clear command is disabled.</param>
+    /// <param name="confirmation">Asks the user before the codes are cleared.</param>
     public DtcViewModel(
         IDiagnosticService diagnostics,
         AppSession session,
         VehicleDataService? vehicleData = null,
-        ILogger<DtcViewModel>? logger = null)
+        ILogger<DtcViewModel>? logger = null,
+        IDtcClearService? clearService = null,
+        IConfirmationService? confirmation = null)
         : base(session, logger)
     {
         _diagnostics = diagnostics ?? throw new ArgumentNullException(nameof(diagnostics));
         _vehicleData = vehicleData;
+        _clearService = clearService;
+        _confirmation = confirmation;
 
         ReadCommand = Track(new AsyncRelayCommand(
             ReadAsync, () => !IsBusy && Session.IsActive && SelectedEcu is not null));
@@ -135,6 +144,11 @@ public sealed class DtcViewModel : EcuScopedViewModel
             ReadFreezeFrameAsync, () => !IsBusy && Session.IsActive && SelectedEcu is not null && SelectedRow is not null));
         ReadAllFreezeFramesCommand = Track(new AsyncRelayCommand(
             ReadAllFreezeFramesAsync, () => !IsBusy && Session.IsActive && SelectedEcu is not null && Rows.Count > 0));
+        // Codes are read first so nothing is cleared blind: the user has seen what is about to be erased.
+        ClearCommand = Track(new AsyncRelayCommand(
+            ClearAsync,
+            () => !IsBusy && Session.IsActive && SelectedEcu is not null && Rows.Count > 0
+                && _clearService is not null && _confirmation is not null));
     }
 
     private sealed record FreezeFrameSnapshot(string? ReportedCode, IReadOnlyList<FreezeFrameRow> Rows);
@@ -196,6 +210,12 @@ public sealed class DtcViewModel : EcuScopedViewModel
     /// <summary>Reads the frame of every listed code, one after another, and saves each one the ECU returns.</summary>
     public AsyncRelayCommand ReadAllFreezeFramesCommand { get; }
 
+    /// <summary>
+    /// Asks for confirmation, then clears the codes in the vehicle and reads them again. Nothing is sent when the user
+    /// says no. A success from the engine is never taken as proof: the list shown afterwards is the codes read again.
+    /// </summary>
+    public AsyncRelayCommand ClearCommand { get; }
+
     protected override void OnEcusRefreshed()
     {
         ClearRows();
@@ -240,11 +260,17 @@ public sealed class DtcViewModel : EcuScopedViewModel
 
     private Task ReadAsync() => RunBusyAsync(async () =>
     {
+        await ReadCoreAsync();
+    });
+
+    /// <summary>Reads the codes of the selected ECU into the list. Returns the engine's status, or null when there is no session.</summary>
+    private async Task<OperationStatus?> ReadCoreAsync()
+    {
         var info = Session.Info;
         var ecu = SelectedEcu;
         if (info is null || ecu is null)
         {
-            return;
+            return null;
         }
 
         var result = await _diagnostics.ReadDtcsAsync(info.SessionId, ecu.EcuId, CancellationToken.None);
@@ -272,6 +298,51 @@ public sealed class DtcViewModel : EcuScopedViewModel
         else
         {
             SetResultStatus(result);
+        }
+
+        return result.Status;
+    }
+
+    private Task ClearAsync() => RunBusyAsync(async () =>
+    {
+        if (_clearService is null || _confirmation is null || SelectedEcu is null || !Session.IsActive)
+        {
+            return;
+        }
+
+        if (!_confirmation.Confirm("DtcClearConfirm", "DtcClearTitle"))
+        {
+            // Nothing was sent.
+            SetStatus("DtcClearCancelled");
+            return;
+        }
+
+        var result = await _clearService.ClearAsync(confirmed: true, CancellationToken.None);
+
+        switch (result.Status)
+        {
+            case OperationStatus.Success:
+                // The ECU accepted the request. What is left is whatever it reports when asked again.
+                var readStatus = await ReadCoreAsync();
+                if (readStatus == OperationStatus.Success)
+                {
+                    SetStatus("DtcClearDone", Rows.Count.ToString(CultureInfo.CurrentCulture));
+                }
+                else if (readStatus is not null && Session.IsActive)
+                {
+                    SetStatus("DtcClearDoneReadFailed", $"OpStatus_{readStatus}");
+                }
+
+                break;
+
+            case OperationStatus.Unsupported:
+                SetStatus("DtcClearUnsupported", result.Message);
+                break;
+
+            default:
+                // Includes NotConnected, which also ends the session and clears the screen.
+                SetResultStatus(result);
+                break;
         }
     });
 

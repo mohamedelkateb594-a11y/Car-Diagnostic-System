@@ -18,6 +18,8 @@ public class DtcClassificationStringsTests
         "DtcState_Stored", "DtcState_Pending", "DtcState_StoredPending", "DtcState_Unknown",
         "DtcColSystem", "DtcColState", "DtcStoredCount", "DtcPendingCount", "DtcNoSeverity",
         "DtcColFrame", "DtcFrameSaved", "DtcReadAllFrames", "DtcFramesDone", "DtcFramesPartial",
+        "DtcClear", "DtcClearTitle", "DtcClearConfirm", "DtcClearCancelled", "DtcClearDone",
+        "DtcClearDoneReadFailed", "DtcClearUnsupported",
     };
 
     private static string RepoRoot()
