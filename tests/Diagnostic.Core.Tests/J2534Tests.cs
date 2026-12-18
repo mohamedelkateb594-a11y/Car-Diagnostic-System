@@ -291,11 +291,11 @@ public class J2534Tests
     }
 
     [Fact]
-    public void The_default_providers_include_socketcan_and_j2534()
+    public void The_default_providers_include_socketcan_j2534_and_slcan()
     {
         var names = DefaultCanProviders.Create().Select(p => p.Name).ToArray();
 
-        Assert.Equal(new[] { "SocketCAN", "J2534" }, names);
+        Assert.Equal(new[] { "SocketCAN", "J2534", "SLCAN" }, names);
     }
 
     [Theory]
