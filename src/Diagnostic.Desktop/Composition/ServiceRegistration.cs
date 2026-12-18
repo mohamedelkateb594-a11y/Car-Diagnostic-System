@@ -17,29 +17,50 @@ namespace Diagnostic.Desktop.Composition;
 
 public static class ServiceRegistration
 {
+    /// <summary>Selects the real VCI layer (RealVciBackend). Anything else, or nothing, keeps the simulated engine.</summary>
+    public const string BackendVariable = "CARDIAG_BACKEND";
+
     /// <summary>Registers everything the desktop app needs. Used by App and by the composition test.</summary>
     /// <param name="vehicleDataFilePath">Null = the per-user definition file. Tests pass a temp file.</param>
     /// <param name="vehicleDataSeedPath">Null = the seed file shipped next to the executable.</param>
     /// <param name="vinSourcesPath">Null = vin_sources.json shipped next to the executable.</param>
     /// <param name="rootKeysPath">Null = root-public-keys.json (public keys only) shipped next to the executable.</param>
+    /// <param name="useVciBackend">Null = decided by the CARDIAG_BACKEND environment variable (vci selects the real layer).</param>
     public static IServiceCollection AddDesktopServices(
         this IServiceCollection services,
         string? vehicleDataFilePath = null,
         string? vehicleDataSeedPath = null,
         string? vinSourcesPath = null,
-        string? rootKeysPath = null)
+        string? rootKeysPath = null,
+        bool? useVciBackend = null)
     {
         services.AddLogging(builder => builder
             .AddDebug()
             .SetMinimumLevel(LogLevel.Information));
 
-        // SWAP POINT: register the real backend here once a real VCI engine is selected.
-        services.AddSingleton<IDiagnosticBackend, SimulatedBackend>();
+        // SWAP POINT: the simulated engine is the default; CARDIAG_BACKEND=vci selects the real VCI layer.
+        var realVci = useVciBackend
+            ?? string.Equals(Environment.GetEnvironmentVariable(BackendVariable), "vci", StringComparison.OrdinalIgnoreCase);
+        if (realVci)
+        {
+            services.AddSingleton<RealVciBackend>();
+            services.AddSingleton<IDiagnosticBackend>(sp => sp.GetRequiredService<RealVciBackend>());
+        }
+        else
+        {
+            services.AddSingleton<IDiagnosticBackend, SimulatedBackend>();
+        }
+
         services.AddSingleton<IVciAdapter>(sp => sp.GetRequiredService<IDiagnosticBackend>().Adapter);
 
         // Clear DTC stays outside IDiagnosticService. Use the active backend's own connection manager so reads and
         // service 04 are serialized on the same VCI session; the simulated ECU correctly answers Unsupported.
-        services.AddSingleton(sp => new DtcClearer(((SimulatedBackend)sp.GetRequiredService<IDiagnosticBackend>()).Connection));
+        services.AddSingleton(sp => new DtcClearer(sp.GetRequiredService<IDiagnosticBackend>() switch
+        {
+            SimulatedBackend simulated => simulated.Connection,
+            RealVciBackend real => real.Connection,
+            _ => throw new InvalidOperationException("The registered backend has no shared connection for Clear DTC."),
+        }));
         services.AddSingleton<IDtcClearService, DtcClearServiceAdapter>();
         services.AddSingleton<IConfirmationService, WpfConfirmationService>();
 
@@ -90,6 +111,22 @@ public static class ServiceRegistration
                 () => localization.Current == AppLanguage.Arabic);
         });
 
+        // Only with the real VCI layer: connection state and log, and the link between the connection and the session.
+        if (realVci)
+        {
+            services.AddSingleton(sp =>
+            {
+                var backend = sp.GetRequiredService<RealVciBackend>();
+                return new VciStatusViewModel(
+                    backend.Supervisor,
+                    backend.SupervisedAdapter,
+                    backend.Log,
+                    sp.GetRequiredService<IDiagnosticService>(),
+                    sp.GetRequiredService<AppSession>(),
+                    () => backend.Mock.UnplugActive());
+            });
+        }
+
         services.AddSingleton(sp =>
         {
             var screens = new Dictionary<string, Func<ViewModelBase>>
@@ -105,6 +142,14 @@ public static class ServiceRegistration
                 ["ecuinfo"] = () => sp.GetRequiredService<EcuInfoViewModel>(),
                 ["reports"] = () => sp.GetRequiredService<ReportsViewModel>(),
             };
+
+            if (realVci)
+            {
+                screens["vcistatus"] = () => sp.GetRequiredService<VciStatusViewModel>();
+
+                // Created now, on the UI thread, so that it follows the connection even before its screen is opened.
+                _ = sp.GetRequiredService<VciStatusViewModel>();
+            }
 
             return new MainViewModel(
                 sp.GetRequiredService<INavigationService>(),

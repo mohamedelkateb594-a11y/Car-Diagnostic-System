@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Globalization;
 using System.Windows;
 using Diagnostic.Presentation.Mvvm;
@@ -46,6 +47,12 @@ public sealed class LocalizationService : ObservableObject
         var code = language == AppLanguage.Arabic ? "ar" : "en";
         var strings = Load($"Strings.{code}.xaml");
         strings.MergedDictionaries.Add(Load($"Reference.{code}.xaml"));
+
+        // The strings of the VCI status screen are in their own file, so the shared file stays as it is.
+        foreach (DictionaryEntry entry in Load($"Strings.Vci.{code}.xaml"))
+        {
+            strings[entry.Key] = entry.Value;
+        }
 
         Use(language, strings);
     }
