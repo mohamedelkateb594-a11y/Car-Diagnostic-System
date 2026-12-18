@@ -5,7 +5,10 @@ using Microsoft.Extensions.Logging;
 
 namespace Diagnostic.Presentation.ViewModels;
 
-/// <summary>Base for screens that act on one ECU chosen from the last full scan.</summary>
+/// <summary>
+/// Base for screens that act on one ECU chosen from the last full scan. The choice is shared through
+/// <see cref="AppSession.SelectedEcuId"/>: picking an ECU on one screen picks it on all of them.
+/// </summary>
 public abstract class EcuScopedViewModel : OperationScreenViewModel
 {
     private EcuScanResult? _selectedEcu;
@@ -32,6 +35,11 @@ public abstract class EcuScopedViewModel : OperationScreenViewModel
         {
             if (SetProperty(ref _selectedEcu, value))
             {
+                if (value is not null)
+                {
+                    Session.SelectEcu(value.EcuId);
+                }
+
                 RaiseCanExecuteChanged();
             }
         }
@@ -54,11 +62,20 @@ public abstract class EcuScopedViewModel : OperationScreenViewModel
             RefreshEcus();
             OnEcusRefreshed();
         }
+        else if (e.PropertyName == nameof(AppSession.SelectedEcuId))
+        {
+            // Another screen (or the scan list) picked an ECU.
+            var match = AvailableEcus.FirstOrDefault(candidate => candidate.EcuId == Session.SelectedEcuId);
+            if (match is not null)
+            {
+                SelectedEcu = match;
+            }
+        }
     }
 
     private void RefreshEcus()
     {
-        var previousId = SelectedEcu?.EcuId;
+        var preferredId = Session.SelectedEcuId ?? SelectedEcu?.EcuId;
         AvailableEcus.Clear();
         foreach (var ecu in Session.LastScan.Where(candidate => candidate.Status == EcuScanStatus.Responded))
         {
@@ -66,7 +83,7 @@ public abstract class EcuScopedViewModel : OperationScreenViewModel
         }
 
         HasScan = Session.LastScan.Count > 0;
-        SelectedEcu = AvailableEcus.FirstOrDefault(candidate => candidate.EcuId == previousId)
+        SelectedEcu = AvailableEcus.FirstOrDefault(candidate => candidate.EcuId == preferredId)
                       ?? AvailableEcus.FirstOrDefault();
     }
 }
