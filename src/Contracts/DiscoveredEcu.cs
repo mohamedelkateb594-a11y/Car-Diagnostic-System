@@ -7,7 +7,7 @@ namespace Contracts;
 /// <param name="ResponseAddress">The address that the ECU answers from, as hex text, for example 7E8.</param>
 /// <param name="IsReadable">
 /// True only when the other methods of <see cref="IDiagnosticService"/> accept <paramref name="EcuId"/>.
-/// They currently accept only the generic ECU id obd2, so this is false for every discovered ECU.
+/// That needs an adapter that can address single ECUs.
 /// </param>
 public sealed record DiscoveredEcu(
     string EcuId,

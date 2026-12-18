@@ -40,7 +40,7 @@ public class EcuDiscovery29BitTests
         Assert.Equal(OperationStatus.Success, found.Status);
         Assert.NotNull(found.Data);
         Assert.Equal(
-            new DiscoveredEcu("can:18DAF110", "SIMULATED CAN ECU 18DAF110", "18DA10F1", "18DAF110", false),
+            new DiscoveredEcu("can:18DAF110", "SIMULATED CAN ECU 18DAF110", "18DA10F1", "18DAF110", true),
             Assert.Single(found.Data));
         Assert.Equal(sedan.Vin, identity.Data?.Vin);
     }
