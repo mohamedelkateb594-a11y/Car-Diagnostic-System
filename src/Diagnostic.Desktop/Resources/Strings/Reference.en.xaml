@@ -10,4 +10,7 @@
     <sys:String x:Key="DefState_MatchedManual">Showing the reference vehicle you chose (not verified against the car).</sys:String>
     <sys:String x:Key="EcuInfoNoSession">Not connected. Connect to a vehicle to read ECU information. The reference definitions below do not need a connection.</sys:String>
     <sys:String x:Key="EcuInfoNotRead">This ECU has not been read yet. Press Read to ask it for its identification.</sys:String>
+    <sys:String x:Key="ScanSelectHint">Click an ECU that responded to use it on the Trouble Codes, Live Data, Freeze Frame and ECU Info screens. Each screen reads only the selected ECU.</sys:String>
+    <sys:String x:Key="ScanNoSelection">No ECU selected. Run the scan, then pick an ECU that responded.</sys:String>
+    <sys:String x:Key="ScanNotSelectable">This ECU did not respond in the last scan, so it cannot be selected.</sys:String>
 </ResourceDictionary>

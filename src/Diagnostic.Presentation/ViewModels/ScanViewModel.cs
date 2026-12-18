@@ -11,7 +11,10 @@ public sealed record EcuRow(string EcuId, string DisplayName, string StatusKey, 
 
 public sealed class ScanViewModel : OperationScreenViewModel
 {
+    private const string RespondedKey = "EcuStatus_Responded";
+
     private readonly IDiagnosticService _diagnostics;
+    private EcuRow? _selectedRow;
 
     public ScanViewModel(
         IDiagnosticService diagnostics,
@@ -23,6 +26,7 @@ public sealed class ScanViewModel : OperationScreenViewModel
         Session = session ?? throw new ArgumentNullException(nameof(session));
         ObserveSession(Session);
         Session.PropertyChanged += OnSessionChanged;
+        Rows.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasRows));
 
         RunCommand = Track(new AsyncRelayCommand(RunAsync, () => !IsBusy && Session.IsActive));
     }
@@ -31,7 +35,41 @@ public sealed class ScanViewModel : OperationScreenViewModel
 
     public ObservableCollection<EcuRow> Rows { get; } = new();
 
+    public bool HasRows => Rows.Count > 0;
+
     public AsyncRelayCommand RunCommand { get; }
+
+    /// <summary>
+    /// The row the user clicked. Choosing a row whose ECU responded selects that ECU for the trouble code, live data,
+    /// freeze frame and ECU info screens; an ECU that did not respond cannot be selected.
+    /// </summary>
+    public EcuRow? SelectedRow
+    {
+        get => _selectedRow;
+        set
+        {
+            if (!SetProperty(ref _selectedRow, value) || value is null)
+            {
+                return;
+            }
+
+            if (value.StatusKey == RespondedKey && Session.SelectEcu(value.EcuId))
+            {
+                RaiseSelectionChanged();
+            }
+            else
+            {
+                SetStatus("ScanNotSelectable");
+            }
+        }
+    }
+
+    /// <summary>The ECU the other screens are working with, as "name (id)"; null when none is selected.</summary>
+    public string? SelectedEcuText => Rows.FirstOrDefault(row => row.EcuId == Session.SelectedEcuId) is { } row
+        ? $"{row.DisplayName} ({row.EcuId})"
+        : null;
+
+    public bool HasSelectedEcu => SelectedEcuText is not null;
 
     private Task RunAsync() => RunBusyAsync(async () =>
     {
@@ -54,6 +92,7 @@ public sealed class ScanViewModel : OperationScreenViewModel
             }
 
             Session.SetScan(result.Data);
+            SyncSelectedRow();
         }
 
         SetResultStatus(result);
@@ -65,6 +104,32 @@ public sealed class ScanViewModel : OperationScreenViewModel
         if (e.PropertyName == nameof(AppSession.Info))
         {
             Rows.Clear();
+            _selectedRow = null;
+            OnPropertyChanged(nameof(SelectedRow));
+            RaiseSelectionChanged();
         }
+        else if (e.PropertyName == nameof(AppSession.SelectedEcuId))
+        {
+            SyncSelectedRow();
+        }
+    }
+
+    // Shows the shared selection in the list without writing it back.
+    private void SyncSelectedRow()
+    {
+        var match = Rows.FirstOrDefault(row => row.EcuId == Session.SelectedEcuId);
+        if (!Equals(match, _selectedRow))
+        {
+            _selectedRow = match;
+            OnPropertyChanged(nameof(SelectedRow));
+        }
+
+        RaiseSelectionChanged();
+    }
+
+    private void RaiseSelectionChanged()
+    {
+        OnPropertyChanged(nameof(SelectedEcuText));
+        OnPropertyChanged(nameof(HasSelectedEcu));
     }
 }
