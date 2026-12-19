@@ -47,5 +47,31 @@
                 </MultiBinding>
             </TextBlock.Text>
         </TextBlock>
+
+        <!-- How far the connected setup is verified, and by whom. -->
+        <TextBlock Margin="0,2,0,0" Style="{StaticResource Text.Secondary}" TextWrapping="Wrap">
+            <TextBlock.Text>
+                <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                    <Binding Path="VerificationLevelKey" />
+                    <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                </MultiBinding>
+            </TextBlock.Text>
+        </TextBlock>
+        <WrapPanel Margin="0,2,0,0" Visibility="{Binding HasVerificationSourceLine, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Style="{StaticResource Text.Secondary}" TextWrapping="Wrap">
+                <TextBlock.Text>
+                    <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                        <Binding Path="VerificationSourceKey" />
+                        <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                    </MultiBinding>
+                </TextBlock.Text>
+            </TextBlock>
+            <TextBlock Margin="4,0,0,0" Style="{StaticResource Text.Secondary}" TextWrapping="Wrap"
+                       Visibility="{Binding HasVerificationSourceName, Converter={StaticResource BoolToVisibility}}"
+                       Text="{Binding VerificationSourceName, Mode=OneWay}" />
+        </WrapPanel>
+        <TextBlock Margin="0,2,0,0" Style="{StaticResource Text.Secondary}" TextWrapping="Wrap"
+                   Visibility="{Binding HasVerificationDetail, Converter={StaticResource BoolToVisibility}}"
+                   Text="{Binding VerificationDetail, Mode=OneWay}" />
     </StackPanel>
 </UserControl>

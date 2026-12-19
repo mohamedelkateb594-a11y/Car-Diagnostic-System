@@ -19,4 +19,10 @@
     <sys:String x:Key="OriginDefs_Unavailable">Reference definitions: not loaded.</sys:String>
     <sys:String x:Key="OriginDefs_Sample">Reference definitions: the file contains SAMPLE data, not verified. Do not rely on it for a real repair.</sys:String>
     <sys:String x:Key="OriginDefs_Loaded">Reference definitions: loaded. Each entry shows its own source and verification status.</sys:String>
+    <sys:String x:Key="Verification_None">Verification: no vehicle session.</sys:String>
+    <sys:String x:Key="Verification_Simulated">Verification: SIMULATED. No real device or vehicle is involved, so nothing here is verified.</sys:String>
+    <sys:String x:Key="Verification_Unverified">Verification: NOT verified on hardware. The device is real, but this setup has not been checked against a real vehicle.</sys:String>
+    <sys:String x:Key="Verification_Verified">Verification: verified on hardware.</sys:String>
+    <sys:String x:Key="VerificationSource_None">Verification source: none recorded.</sys:String>
+    <sys:String x:Key="VerificationSource_Named">Verification source:</sys:String>
 </ResourceDictionary>

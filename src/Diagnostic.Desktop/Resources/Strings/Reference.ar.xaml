@@ -19,4 +19,10 @@
     <sys:String x:Key="OriginDefs_Unavailable">التعريفات المرجعية: غير محمّلة.</sys:String>
     <sys:String x:Key="OriginDefs_Sample">التعريفات المرجعية: الملف يحتوي على بيانات عيّنة غير متحقق منها. لا تعتمد عليها في إصلاح حقيقي.</sys:String>
     <sys:String x:Key="OriginDefs_Loaded">التعريفات المرجعية: محمّلة. كل إدخال يعرض مصدره وحالة التحقق الخاصة به.</sys:String>
+    <sys:String x:Key="Verification_None">التحقق: لا توجد جلسة مع سيارة.</sys:String>
+    <sys:String x:Key="Verification_Simulated">التحقق: محاكاة (SIMULATED). لا يوجد جهاز حقيقي أو سيارة، فلا شيء هنا متحقق منه.</sys:String>
+    <sys:String x:Key="Verification_Unverified">التحقق: غير متحقق منه على الهاردوير. الجهاز حقيقي، لكن هذا الإعداد لم يُختبر على سيارة حقيقية.</sys:String>
+    <sys:String x:Key="Verification_Verified">التحقق: متحقق منه على الهاردوير.</sys:String>
+    <sys:String x:Key="VerificationSource_None">مصدر التحقق: لا يوجد مصدر مسجّل.</sys:String>
+    <sys:String x:Key="VerificationSource_Named">مصدر التحقق:</sys:String>
 </ResourceDictionary>
