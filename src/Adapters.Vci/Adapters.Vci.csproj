@@ -13,6 +13,7 @@
     <ProjectReference Include="..\Diagnostic.Protocols\Diagnostic.Protocols.csproj" />
     <!-- Only for Simulated/ (SimulatedCanEcu behind the Mock VCI devices). -->
     <ProjectReference Include="..\Adapters.Mock\Adapters.Mock.csproj" />
+    <ProjectReference Include="..\Adapters.Slcan\Adapters.Slcan.csproj" />
   </ItemGroup>
 
 </Project>
