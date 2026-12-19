@@ -1,6 +1,5 @@
 using System.IO;
 using System.Xml.Linq;
-using Contracts;
 using Diagnostic.Desktop.Composition;
 using Diagnostic.Presentation;
 using Diagnostic.Presentation.Services;
@@ -78,15 +77,14 @@ public class HardwareVerificationIntegrationTests
     }
 
     [Fact]
-    public Task NoSession_ShowsNoVerificationAtAll() => WithDirAsync(dir =>
+    public Task NoSession_ShowsNoVerificationAtAll() => WithDirAsync(async dir =>
     {
-        using var provider = BuildProvider(dir);
+        await using var provider = BuildProvider(dir);
         var bar = provider.GetRequiredService<ReferenceVehicleViewModel>();
 
         Assert.Null(bar.Verification);
         Assert.Equal("Verification_None", bar.VerificationLevelKey);
         Assert.False(bar.HasVerificationSourceLine);
-        return Task.CompletedTask;
     });
 
     [Fact]
