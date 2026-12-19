@@ -30,6 +30,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VehicleData.Tests", "tests\
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Adapters.Vci", "src\Adapters.Vci\Adapters.Vci.csproj", "{9BDE8A0C-E3BB-4580-8C9E-C071FD8FDE98}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Diagnostic.Cli", "tools\Diagnostic.Cli\Diagnostic.Cli.csproj", "{B2E5F8C3-4D60-4B97-8E32-7F901C5D8B22}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -92,5 +94,9 @@ Global
 		{9BDE8A0C-E3BB-4580-8C9E-C071FD8FDE98}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{9BDE8A0C-E3BB-4580-8C9E-C071FD8FDE98}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{9BDE8A0C-E3BB-4580-8C9E-C071FD8FDE98}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B2E5F8C3-4D60-4B97-8E32-7F901C5D8B22}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B2E5F8C3-4D60-4B97-8E32-7F901C5D8B22}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B2E5F8C3-4D60-4B97-8E32-7F901C5D8B22}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B2E5F8C3-4D60-4B97-8E32-7F901C5D8B22}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
