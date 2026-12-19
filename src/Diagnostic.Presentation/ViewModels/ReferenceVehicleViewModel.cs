@@ -5,6 +5,7 @@ using Diagnostic.Presentation.Mvvm;
 using Diagnostic.Presentation.Services;
 using Microsoft.Extensions.Logging;
 using VehicleData;
+using VerificationLevel = Diagnostic.Presentation.Services.VerificationLevel;
 
 namespace Diagnostic.Presentation.ViewModels;
 
