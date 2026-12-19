@@ -7,6 +7,7 @@ using Diagnostic.Presentation.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using VehicleData;
 using Xunit;
+using VerificationLevel = Diagnostic.Presentation.Services.VerificationLevel;
 
 namespace Desktop.Tests;
 
