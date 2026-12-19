@@ -29,5 +29,23 @@
             <TextBlock Style="{StaticResource Text.Secondary}" TextWrapping="Wrap"
                        Text="{Binding [RefUnverified], Source={x:Static services:LocalizationService.Instance}}" />
         </StackPanel>
+
+        <!-- Where the data on screen comes from. Only facts the session and the data layer report. -->
+        <TextBlock Margin="0,6,0,0" Style="{StaticResource Text.Secondary}" TextWrapping="Wrap">
+            <TextBlock.Text>
+                <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                    <Binding Path="SessionOriginKey" />
+                    <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                </MultiBinding>
+            </TextBlock.Text>
+        </TextBlock>
+        <TextBlock Margin="0,2,0,0" Style="{StaticResource Text.Secondary}" TextWrapping="Wrap">
+            <TextBlock.Text>
+                <MultiBinding Converter="{StaticResource LocalizeConverter}">
+                    <Binding Path="DefinitionsOriginKey" />
+                    <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
+                </MultiBinding>
+            </TextBlock.Text>
+        </TextBlock>
     </StackPanel>
 </UserControl>
