@@ -13,4 +13,10 @@
     <sys:String x:Key="ScanSelectHint">اضغط على وحدة استجابت لاستخدامها في شاشات الأعطال والبيانات المباشرة وFreeze Frame ومعلومات الوحدة. كل شاشة تقرأ الوحدة المختارة فقط.</sys:String>
     <sys:String x:Key="ScanNoSelection">لم تُختر وحدة. شغّل المسح ثم اختر وحدة استجابت.</sys:String>
     <sys:String x:Key="ScanNotSelectable">هذه الوحدة لم تستجب في آخر مسح، فلا يمكن اختيارها.</sys:String>
+    <sys:String x:Key="OriginSession_None">البيانات: لا توجد جلسة مع سيارة.</sys:String>
+    <sys:String x:Key="OriginSession_Simulated">البيانات: جلسة تجريبية (محاكاة). القيم من المحاكي الداخلي وليست من سيارة.</sys:String>
+    <sys:String x:Key="OriginSession_Live">البيانات: جهاز متصل. القيم هي ما أعاده الجهاز من السيارة، تُعرض كما وصلت دون أي تحقق من صحتها.</sys:String>
+    <sys:String x:Key="OriginDefs_Unavailable">التعريفات المرجعية: غير محمّلة.</sys:String>
+    <sys:String x:Key="OriginDefs_Sample">التعريفات المرجعية: الملف يحتوي على بيانات عيّنة غير متحقق منها. لا تعتمد عليها في إصلاح حقيقي.</sys:String>
+    <sys:String x:Key="OriginDefs_Loaded">التعريفات المرجعية: محمّلة. كل إدخال يعرض مصدره وحالة التحقق الخاصة به.</sys:String>
 </ResourceDictionary>
