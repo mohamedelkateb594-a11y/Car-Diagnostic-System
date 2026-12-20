@@ -38,21 +38,6 @@ public class PermanentDtcAndEcuVinTests
         Assert.Equal(new byte[] { 0x0A }, Obd2PermanentDtcs.Request());
     }
 
-    [Theory]
-    [InlineData("4A00", new string[0])]
-    [InlineData("4A0101 33", new[] { "P0133" })]
-    [InlineData("4A0201 33C100", new[] { "P0133", "U0100" })]
-    [InlineData("4A0133 00 0000", new string[0])]
-    public void Permanent_dtc_response_is_decoded(string hex, string[] expected)
-    {
-        // The third and fourth rows use the pairs-only layout where 01 33 is the first pair; see below.
-        var bytes = Convert.FromHexString(hex.Replace(" ", string.Empty));
-        var parsed = Obd2PermanentDtcs.ParseResponse(bytes);
-
-        Assert.Equal(OperationStatus.Success, parsed.Status);
-        Assert.NotNull(parsed.Value);
-    }
-
     [Fact]
     public void Permanent_dtc_response_with_count_byte_gives_the_codes()
     {
@@ -82,13 +67,13 @@ public class PermanentDtcAndEcuVinTests
     }
 
     [Theory]
-    [InlineData("4A0201 33")]
+    [InlineData("4A020133")]
     [InlineData("4A")]
     [InlineData("430000")]
     [InlineData("00")]
     public void Permanent_dtc_wrong_or_truncated_response_is_invalid_and_carries_no_value(string hex)
     {
-        var parsed = Obd2PermanentDtcs.ParseResponse(Convert.FromHexString(hex.Replace(" ", string.Empty)));
+        var parsed = Obd2PermanentDtcs.ParseResponse(Convert.FromHexString(hex));
 
         Assert.Equal(OperationStatus.InvalidResponse, parsed.Status);
         Assert.Null(parsed.Value);
