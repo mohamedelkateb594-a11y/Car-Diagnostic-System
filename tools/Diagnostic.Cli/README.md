@@ -14,5 +14,8 @@ dotnet run --project tools/Diagnostic.Cli -- --device can0
 - `--port <name>`: an SLCAN serial adapter. Only USB-serial names are opened (`COM<n>`, `ttyUSB<n>`, `ttyACM<n>`, `cu.usbmodem*`, `cu.usbserial*`).
 - `--device <id>`: any id printed by `--devices`.
 - Exit code: 0 done, 1 wrong arguments, 2 the vehicle could not be read.
+- A VIN is printed per ECU only when that ECU sends one.
+- Permanent trouble codes (service 0A) are not shown: the layout of the answer is not verified against a standard or a real vehicle (see `src/Diagnostic.Protocols/Obd2/SOURCES.md`).
+- The diagnostic session is always closed, also when the scan fails, is cancelled or stops early (`CliSessionTests`).
 
 SLCAN needs a serial CAN adapter wired to the vehicle's CAN pins; ELM327 adapters do not speak SLCAN. **Not tested with a real adapter, J2534 driver or vehicle.**
