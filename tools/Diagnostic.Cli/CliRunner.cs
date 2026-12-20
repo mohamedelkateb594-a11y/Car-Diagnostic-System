@@ -120,60 +120,64 @@ public static class CliRunner
         }
 
         var id = session.Data.SessionId;
-        if (session.Data.IsSimulated)
+        try
         {
-            output.WriteLine("SIMULATED data, no vehicle is connected.");
-        }
-
-        var vin = await service.ReadVehicleIdentityAsync(id, ct);
-        output.WriteLine($"VIN: {vin.Data?.Vin ?? $"not read ({vin.Status})"}");
-
-        var scan = await service.FullScanAsync(id, ct);
-        if (scan.Data is null || scan.Data.Count == 0)
-        {
-            output.WriteLine($"No ECU answered: {scan.Status}. {scan.Message}");
-            await service.EndSessionAsync(id, CancellationToken.None);
-            return 2;
-        }
-
-        var answered = new List<string>();
-        foreach (var ecu in scan.Data)
-        {
-            output.WriteLine($"== ECU {ecu.EcuId} ({ecu.Status})");
-            if (ecu.Status != EcuScanStatus.Responded)
+            if (session.Data.IsSimulated)
             {
-                continue;
+                output.WriteLine("SIMULATED data, no vehicle is connected.");
             }
 
-            output.WriteLine($"  Trouble codes: {ecu.Dtcs.Count()}");
-            foreach (var dtc in ecu.Dtcs)
+            var vin = await service.ReadVehicleIdentityAsync(id, ct);
+            output.WriteLine($"VIN: {vin.Data?.Vin ?? $"not read ({vin.Status})"}");
+
+            var scan = await service.FullScanAsync(id, ct);
+            if (scan.Data is null || scan.Data.Count == 0)
             {
-                output.WriteLine(
-                    $"    {dtc.Code}{(dtc.IsConfirmed ? " stored" : string.Empty)}{(dtc.IsPending ? " pending" : string.Empty)}");
+                output.WriteLine($"No ECU answered: {scan.Status}. {scan.Message}");
+                return 2;
             }
 
-            if (await PrintLiveAsync(service, id, ecu.EcuId, output, ct))
+            var answered = new List<string>();
+            foreach (var ecu in scan.Data)
             {
-                answered.Add(ecu.EcuId);
-            }
-        }
-
-        while (watch && answered.Count > 0 && !ct.IsCancellationRequested)
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
-            foreach (var ecu in answered)
-            {
-                output.WriteLine($"== ECU {ecu}");
-                if (!await PrintLiveAsync(service, id, ecu, output, ct))
+                output.WriteLine($"== ECU {ecu.EcuId} ({ecu.Status})");
+                if (ecu.Status != EcuScanStatus.Responded)
                 {
-                    await service.EndSessionAsync(id, CancellationToken.None);
-                    return 2;
+                    continue;
+                }
+
+                output.WriteLine($"  Trouble codes: {ecu.Dtcs.Count()}");
+                foreach (var dtc in ecu.Dtcs)
+                {
+                    output.WriteLine(
+                        $"    {dtc.Code}{(dtc.IsConfirmed ? " stored" : string.Empty)}{(dtc.IsPending ? " pending" : string.Empty)}");
+                }
+
+                if (await PrintLiveAsync(service, id, ecu.EcuId, output, ct))
+                {
+                    answered.Add(ecu.EcuId);
                 }
             }
-        }
 
-        await service.EndSessionAsync(id, CancellationToken.None);
-        return 0;
+            while (watch && answered.Count > 0 && !ct.IsCancellationRequested)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
+                foreach (var ecu in answered)
+                {
+                    output.WriteLine($"== ECU {ecu}");
+                    if (!await PrintLiveAsync(service, id, ecu, output, ct))
+                    {
+                        return 2;
+                    }
+                }
+            }
+
+            return 0;
+        }
+        finally
+        {
+            await service.EndSessionAsync(id, CancellationToken.None);
+        }
     }
 
     private static async Task<bool> PrintLiveAsync(
