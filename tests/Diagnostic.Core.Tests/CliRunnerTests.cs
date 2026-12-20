@@ -68,12 +68,12 @@ public class CliRunnerTests
     }
 
     [Theory]
-    [InlineData(new string[0])]
-    [InlineData(new[] { "--list", "--mock" })]
-    [InlineData(new[] { "--device" })]
-    public async Task Wrong_arguments_print_the_usage(string[] args)
+    [InlineData("")]
+    [InlineData("--list --mock")]
+    [InlineData("--device")]
+    public async Task Wrong_arguments_print_the_usage(string commandLine)
     {
-        var (exit, text) = await RunAsync(args);
+        var (exit, text) = await RunAsync(commandLine.Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
         Assert.Equal(1, exit);
         Assert.Contains("Usage:", text, StringComparison.Ordinal);
