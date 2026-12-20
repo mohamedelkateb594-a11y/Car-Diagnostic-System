@@ -1,6 +1,6 @@
 # Console scanner
 
-Read-only. Lists every ECU with its own trouble codes (stored, pending and permanent) and live data. It uses the same VCI providers as the desktop app, so every device family listed by `--devices` can be scanned.
+Read-only. Lists every ECU with its own trouble codes and live data. It uses the same VCI providers as the desktop app, so every device family listed by `--devices` can be scanned.
 
 ```
 dotnet run --project tools/Diagnostic.Cli -- --devices
@@ -14,7 +14,8 @@ dotnet run --project tools/Diagnostic.Cli -- --device can0
 - `--port <name>`: an SLCAN serial adapter. Only USB-serial names are opened (`COM<n>`, `ttyUSB<n>`, `ttyACM<n>`, `cu.usbmodem*`, `cu.usbserial*`).
 - `--device <id>`: any id printed by `--devices`.
 - Exit code: 0 done, 1 wrong arguments, 2 the vehicle could not be read.
-- Permanent codes (service 0A) are read per ECU. An ECU that does not offer the service prints `not offered by this ECU`, never an empty list. A VIN is printed per ECU only when that ECU sends one.
-- The diagnostic session is always closed, also when the scan fails, is cancelled or stops early.
+- A VIN is printed per ECU only when that ECU sends one.
+- Permanent trouble codes (service 0A) are not shown: the layout of the answer is not verified against a standard or a real vehicle (see `src/Diagnostic.Protocols/Obd2/SOURCES.md`).
+- The diagnostic session is always closed, also when the scan fails, is cancelled or stops early (`CliSessionTests`).
 
 SLCAN needs a serial CAN adapter wired to the vehicle's CAN pins; ELM327 adapters do not speak SLCAN. **Not tested with a real adapter, J2534 driver or vehicle.**

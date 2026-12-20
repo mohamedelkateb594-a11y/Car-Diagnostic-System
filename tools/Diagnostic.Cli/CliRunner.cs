@@ -8,10 +8,10 @@ using Diagnostic.Core;
 namespace Diagnostic.Cli;
 
 /// <summary>
-/// Read-only console scanner: every ECU is listed with its own trouble codes (stored, pending and permanent) and
-/// live data. It goes through the same stack as the desktop app (providers, AutoCanVciAdapter,
-/// VciConnectionManager, DiagnosticService), so SocketCAN, J2534, SLCAN and the SIMULATED Mock VCI devices all
-/// work here. It never writes to the vehicle.
+/// Read-only console scanner: every ECU is listed with its own trouble codes and live data. It goes through the
+/// same stack as the desktop app (providers, AutoCanVciAdapter, VciConnectionManager, DiagnosticService), so
+/// SocketCAN, J2534, SLCAN and the SIMULATED Mock VCI devices all work here. It never writes to the vehicle.
+/// Permanent trouble codes (service 0A) are NOT shown: the layout of the 4A answer is not verified.
 /// </summary>
 public static class CliRunner
 {
@@ -79,8 +79,7 @@ public static class CliRunner
             }
 
             await using var manager = new VciConnectionManager(new AutoCanVciAdapter(providers, DetectWindow));
-            return await ScanAsync(
-                manager, new DiagnosticService(manager), adapterId, args.Contains("--watch"), output, ct);
+            return await ScanAsync(manager, adapterId, args.Contains("--watch"), output, ct);
         }
         catch (OperationCanceledException)
         {
@@ -93,31 +92,18 @@ public static class CliRunner
         }
     }
 
-    private static int ListDevices(IReadOnlyList<ICanChannelSourceProvider> providers, TextWriter output)
+    /// <summary>
+    /// Scans over an existing connection manager. The diagnostic session it starts is always ended, whether the
+    /// scan succeeds, fails, stops early or is cancelled (cancellation reaches the caller as an exception).
+    /// Returns 0 on success and 2 when the vehicle could not be read.
+    /// </summary>
+    public static async Task<int> ScanAsync(
+        VciConnectionManager manager, string adapterId, bool watch, TextWriter output, CancellationToken ct)
     {
-        var count = 0;
-        foreach (var source in providers.SelectMany(p => p.Enumerate()))
-        {
-            output.WriteLine($"{source.Id}\t{source.DisplayName}");
-            count++;
-        }
+        ArgumentNullException.ThrowIfNull(manager);
+        ArgumentNullException.ThrowIfNull(output);
 
-        if (count == 0)
-        {
-            output.WriteLine("No devices found.");
-        }
-
-        return 0;
-    }
-
-    private static async Task<int> ScanAsync(
-        VciConnectionManager manager,
-        DiagnosticService service,
-        string adapterId,
-        bool watch,
-        TextWriter output,
-        CancellationToken ct)
-    {
+        var service = new DiagnosticService(manager);
         var session = await service.StartSessionAsync(adapterId, null, ct);
         if (session.Data is null)
         {
@@ -143,7 +129,6 @@ public static class CliRunner
                 return 2;
             }
 
-            var permanentReader = new PermanentDtcReader(manager);
             var vinReader = new EcuVinReader(manager);
             var answered = new List<string>();
             foreach (var ecu in scan.Data)
@@ -161,7 +146,6 @@ public static class CliRunner
                         $"    {dtc.Code}{(dtc.IsConfirmed ? " stored" : string.Empty)}{(dtc.IsPending ? " pending" : string.Empty)}");
                 }
 
-                await PrintPermanentDtcsAsync(permanentReader, ecu.EcuId, output, ct);
                 await PrintEcuVinAsync(vinReader, ecu.EcuId, output, ct);
                 if (await PrintLiveAsync(service, id, ecu.EcuId, output, ct))
                 {
@@ -190,24 +174,21 @@ public static class CliRunner
         }
     }
 
-    private static async Task PrintPermanentDtcsAsync(
-        PermanentDtcReader reader, string ecu, TextWriter output, CancellationToken ct)
+    private static int ListDevices(IReadOnlyList<ICanChannelSourceProvider> providers, TextWriter output)
     {
-        var result = await reader.ReadAsync(ecu, ct);
-        if (result.Status == OperationStatus.Success && result.Data is not null)
+        var count = 0;
+        foreach (var source in providers.SelectMany(p => p.Enumerate()))
         {
-            output.WriteLine($"  Permanent codes: {result.Data.Count}");
-            foreach (var code in result.Data)
-            {
-                output.WriteLine($"    {code} permanent");
-            }
-
-            return;
+            output.WriteLine($"{source.Id}\t{source.DisplayName}");
+            count++;
         }
 
-        output.WriteLine(result.Status == OperationStatus.Unsupported
-            ? "  Permanent codes: not offered by this ECU."
-            : $"  Permanent codes not read: {result.Status}. {result.Message}");
+        if (count == 0)
+        {
+            output.WriteLine("No devices found.");
+        }
+
+        return 0;
     }
 
     private static async Task PrintEcuVinAsync(

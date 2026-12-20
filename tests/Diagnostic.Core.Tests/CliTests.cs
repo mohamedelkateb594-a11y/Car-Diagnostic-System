@@ -28,13 +28,12 @@ public class CliTests
     }
 
     [Fact]
-    public async Task Simulate_reports_permanent_codes_for_each_answering_ecu_without_inventing_any()
+    public async Task Simulate_does_not_show_permanent_codes_because_their_layout_is_unverified()
     {
         var (code, text) = await RunAsync(["--simulate"]);
 
         Assert.Equal(0, code);
-        Assert.Contains("Permanent codes", text, StringComparison.Ordinal);
-        Assert.DoesNotContain(" permanent\n", text.Replace("\r\n", "\n"), StringComparison.Ordinal);
+        Assert.DoesNotContain("ermanent", text, StringComparison.Ordinal);
     }
 
     [Fact]

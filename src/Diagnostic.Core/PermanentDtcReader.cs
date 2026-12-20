@@ -8,9 +8,11 @@ namespace Diagnostic.Core;
 /// Not part of the shared contracts or <see cref="IDiagnosticService"/>. Read-only.
 /// </summary>
 /// <remarks>
+/// UNVERIFIED: the layout of the 4A answer is assumed to equal the 43 layout and was checked against no standard
+/// and no real ECU (see src/Diagnostic.Protocols/Obd2/SOURCES.md). The console scanner and the UI therefore do
+/// not show these codes; do not present the result to a user as reliable until that is settled.
 /// Many vehicles do not offer the service; that is <c>Unsupported</c>, never an empty list. An empty list with
-/// <c>Success</c> means that the ECU answered with no permanent code. Layout of the answer: see
-/// src/Diagnostic.Protocols/Obd2/SOURCES.md (assumed, unverified).
+/// <c>Success</c> means that the ECU answered with no permanent code.
 /// </remarks>
 public sealed class PermanentDtcReader
 {
