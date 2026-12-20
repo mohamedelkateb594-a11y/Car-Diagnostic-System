@@ -1,6 +1,6 @@
 # Protocol definition sources and licences
 
-Consulted 2026-11-27, 2026-11-28, 2026-11-30, 2026-12-11, 2026-12-12 and 2026-12-13. Nothing here has been verified against real hardware. Only the 29-bit identifiers were checked against a standard text (an old edition, see below). Of the UDS `59 01` response, only three DTC format identifier values were checked against a standards-body document (AUTOSAR, not ISO); see "Verification status of UDS `59 01`" below.
+Consulted 2026-11-27, 2026-11-28, 2026-11-30, 2026-12-11 and 2026-12-12. Nothing here has been verified against real hardware. Only the 29-bit identifiers were checked against a standard text (an old edition, see below). Of the UDS `59 01` response, only three DTC format identifier values were checked against a standards-body document (AUTOSAR, not ISO); see "Verification status of UDS `59 01`" below.
 
 | Items | Source | Licence |
 | --- | --- | --- |
