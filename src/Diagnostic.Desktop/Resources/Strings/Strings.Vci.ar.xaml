@@ -1,0 +1,17 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <sys:String x:Key="NavVciStatus">حالة VCI والسجل</sys:String>
+    <sys:String x:Key="VciStatusHint">حالة الاتصال بجهاز VCI وسجله. عند انقطاع الاتصال تتم إعادة المحاولة تلقائيًا، وعند استعادته تبدأ جلسة تشخيص جديدة. وأثناء الانقطاع لا تستطيع أي شاشة القراءة من السيارة.</sys:String>
+    <sys:String x:Key="VciStateLabel">حالة الاتصال</sys:String>
+    <sys:String x:Key="VciAdapterLabel">الجهاز</sys:String>
+    <sys:String x:Key="VciNoAdapter">لا يوجد</sys:String>
+    <sys:String x:Key="VciState_Disconnected">غير متصل</sys:String>
+    <sys:String x:Key="VciState_Connecting">جارٍ الاتصال…</sys:String>
+    <sys:String x:Key="VciState_Connected">متصل</sys:String>
+    <sys:String x:Key="VciState_Reconnecting">انقطع الاتصال — جارٍ إعادة الاتصال…</sys:String>
+    <sys:String x:Key="VciState_Failed">فشل الاتصال</sys:String>
+    <sys:String x:Key="VciSimulateUnplug">محاكاة فصل الجهاز (للجهاز المحاكى فقط)</sys:String>
+    <sys:String x:Key="VciClearLog">مسح السجل</sys:String>
+    <sys:String x:Key="VciLogHeading">سجل الاتصال</sys:String>
+</ResourceDictionary>

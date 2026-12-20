@@ -1,0 +1,22 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <sys:String x:Key="RefTitle">Reference vehicle</sys:String>
+    <sys:String x:Key="RefLoad">Find from Vehicle Selection</sys:String>
+    <sys:String x:Key="RefUse">Use this vehicle</sys:String>
+    <sys:String x:Key="RefClear">Remove</sys:String>
+    <sys:String x:Key="RefNoMatch">No definition matches the current vehicle selection.</sys:String>
+    <sys:String x:Key="RefUnverified">Chosen by hand. Not verified against the connected car.</sys:String>
+    <sys:String x:Key="DefState_MatchedManual">Showing the reference vehicle you chose (not verified against the car).</sys:String>
+    <sys:String x:Key="EcuInfoNoSession">Not connected. Connect to a vehicle to read ECU information. The reference definitions below do not need a connection.</sys:String>
+    <sys:String x:Key="EcuInfoNotRead">This ECU has not been read yet. Press Read to ask it for its identification.</sys:String>
+    <sys:String x:Key="ScanSelectHint">Click an ECU that responded to use it on the Trouble Codes, Live Data, Freeze Frame and ECU Info screens. Each screen reads only the selected ECU.</sys:String>
+    <sys:String x:Key="ScanNoSelection">No ECU selected. Run the scan, then pick an ECU that responded.</sys:String>
+    <sys:String x:Key="ScanNotSelectable">This ECU did not respond in the last scan, so it cannot be selected.</sys:String>
+    <sys:String x:Key="OriginSession_None">Data: no vehicle session.</sys:String>
+    <sys:String x:Key="OriginSession_Simulated">Data: SIMULATED session. Values come from the built-in simulator, not from a car.</sys:String>
+    <sys:String x:Key="OriginSession_Live">Data: connected device. Values are what the device returned from the vehicle; they are shown as received, without any check of their correctness.</sys:String>
+    <sys:String x:Key="OriginDefs_Unavailable">Reference definitions: not loaded.</sys:String>
+    <sys:String x:Key="OriginDefs_Sample">Reference definitions: the file contains SAMPLE data, not verified. Do not rely on it for a real repair.</sys:String>
+    <sys:String x:Key="OriginDefs_Loaded">Reference definitions: loaded. Each entry shows its own source and verification status.</sys:String>
+</ResourceDictionary>
