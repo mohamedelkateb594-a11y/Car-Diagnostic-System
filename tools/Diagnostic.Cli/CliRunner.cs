@@ -8,9 +8,10 @@ using Diagnostic.Core;
 namespace Diagnostic.Cli;
 
 /// <summary>
-/// Read-only console scanner: every ECU is listed with its own trouble codes and live data. It goes through the
-/// same stack as the desktop app (providers, AutoCanVciAdapter, VciConnectionManager, DiagnosticService), so
-/// SocketCAN, J2534, SLCAN and the SIMULATED Mock VCI devices all work here. It never writes to the vehicle.
+/// Read-only console scanner: every ECU is listed with its own trouble codes (stored, pending and permanent) and
+/// live data. It goes through the same stack as the desktop app (providers, AutoCanVciAdapter,
+/// VciConnectionManager, DiagnosticService), so SocketCAN, J2534, SLCAN and the SIMULATED Mock VCI devices all
+/// work here. It never writes to the vehicle.
 /// </summary>
 public static class CliRunner
 {
@@ -79,7 +80,7 @@ public static class CliRunner
 
             await using var manager = new VciConnectionManager(new AutoCanVciAdapter(providers, DetectWindow));
             return await ScanAsync(
-                new DiagnosticService(manager), adapterId, args.Contains("--watch"), output, ct);
+                manager, new DiagnosticService(manager), adapterId, args.Contains("--watch"), output, ct);
         }
         catch (OperationCanceledException)
         {
@@ -110,7 +111,12 @@ public static class CliRunner
     }
 
     private static async Task<int> ScanAsync(
-        DiagnosticService service, string adapterId, bool watch, TextWriter output, CancellationToken ct)
+        VciConnectionManager manager,
+        DiagnosticService service,
+        string adapterId,
+        bool watch,
+        TextWriter output,
+        CancellationToken ct)
     {
         var session = await service.StartSessionAsync(adapterId, null, ct);
         if (session.Data is null)
@@ -137,6 +143,8 @@ public static class CliRunner
                 return 2;
             }
 
+            var permanentReader = new PermanentDtcReader(manager);
+            var vinReader = new EcuVinReader(manager);
             var answered = new List<string>();
             foreach (var ecu in scan.Data)
             {
@@ -153,6 +161,8 @@ public static class CliRunner
                         $"    {dtc.Code}{(dtc.IsConfirmed ? " stored" : string.Empty)}{(dtc.IsPending ? " pending" : string.Empty)}");
                 }
 
+                await PrintPermanentDtcsAsync(permanentReader, ecu.EcuId, output, ct);
+                await PrintEcuVinAsync(vinReader, ecu.EcuId, output, ct);
                 if (await PrintLiveAsync(service, id, ecu.EcuId, output, ct))
                 {
                     answered.Add(ecu.EcuId);
@@ -177,6 +187,37 @@ public static class CliRunner
         finally
         {
             await service.EndSessionAsync(id, CancellationToken.None);
+        }
+    }
+
+    private static async Task PrintPermanentDtcsAsync(
+        PermanentDtcReader reader, string ecu, TextWriter output, CancellationToken ct)
+    {
+        var result = await reader.ReadAsync(ecu, ct);
+        if (result.Status == OperationStatus.Success && result.Data is not null)
+        {
+            output.WriteLine($"  Permanent codes: {result.Data.Count}");
+            foreach (var code in result.Data)
+            {
+                output.WriteLine($"    {code} permanent");
+            }
+
+            return;
+        }
+
+        output.WriteLine(result.Status == OperationStatus.Unsupported
+            ? "  Permanent codes: not offered by this ECU."
+            : $"  Permanent codes not read: {result.Status}. {result.Message}");
+    }
+
+    private static async Task PrintEcuVinAsync(
+        EcuVinReader reader, string ecu, TextWriter output, CancellationToken ct)
+    {
+        // Not every ECU holds the VIN, so a missing one is not reported as a problem.
+        var vin = await reader.ReadAsync(ecu, ct);
+        if (vin.Status == OperationStatus.Success && vin.Data is not null)
+        {
+            output.WriteLine($"  VIN of this ECU: {vin.Data}");
         }
     }
 

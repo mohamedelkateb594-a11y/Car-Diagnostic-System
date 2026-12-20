@@ -28,6 +28,16 @@ public class CliTests
     }
 
     [Fact]
+    public async Task Simulate_reports_permanent_codes_for_each_answering_ecu_without_inventing_any()
+    {
+        var (code, text) = await RunAsync(["--simulate"]);
+
+        Assert.Equal(0, code);
+        Assert.Contains("Permanent codes", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(" permanent\n", text.Replace("\r\n", "\n"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Devices_lists_the_simulated_mock_devices()
     {
         var (code, text) = await RunAsync(["--devices"]);
