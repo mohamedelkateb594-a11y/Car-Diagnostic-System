@@ -1,4 +1,4 @@
-// UDS DiagnosticSessionControl (0x10), default session only. Sources and what is unverified: ../SOURCES.md.
+// UDS DiagnosticSessionControl (0x10), default session only. Sources and what is unverified: SOURCES.md in this folder.
 // Not implemented: any other session type (programming, extended, safety), the suppress-positive-response
 // variant (bit 7 set), and security access. Starting the default session can end another active session on
 // the ECU, so it is only sent on an explicit call.
