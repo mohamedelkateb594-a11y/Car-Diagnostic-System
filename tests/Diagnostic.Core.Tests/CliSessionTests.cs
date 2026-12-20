@@ -1,3 +1,4 @@
+using Adapters.Abstractions;
 using Adapters.Mock;
 using Contracts;
 using Diagnostic.Cli;
@@ -97,7 +98,7 @@ public class CliSessionTests
             if (!armed && line.StartsWith("== ECU", StringComparison.Ordinal))
             {
                 armed = true;
-                cts.CancelAfter(TimeSpan.FromMilliseconds(1200));
+                cts.Cancel();
             }
         });
 
@@ -112,6 +113,46 @@ public class CliSessionTests
 
         Assert.True(armed);
         await AssertClosedAsync(manager);
+    }
+
+
+    [Fact]
+    public async Task A_failed_disconnect_is_reported_and_returns_failure()
+    {
+        var adapter = new DisconnectFailingAdapter(new MockVciAdapter());
+        await using var manager = new VciConnectionManager(adapter, Fast);
+        var output = new StringWriter();
+
+        var exit = await CliRunner.ScanAsync(manager, AdapterId, false, output, None);
+
+        Assert.Equal(2, exit);
+        Assert.Contains("Session close failed: TransportError", output.ToString(), StringComparison.Ordinal);
+        Assert.True(manager.IsConnected);
+    }
+
+    private sealed class DisconnectFailingAdapter(MockVciAdapter inner) : IVciAdapter
+    {
+        public bool IsConnected => inner.IsConnected;
+
+        public Task<IReadOnlyList<AdapterInfo>> DiscoverAsync(CancellationToken ct) =>
+            inner.DiscoverAsync(ct);
+
+        public Task<OperationResult<bool>> ConnectAsync(string adapterId, CancellationToken ct) =>
+            inner.ConnectAsync(adapterId, ct);
+
+        public Task<OperationResult<bool>> DisconnectAsync(CancellationToken ct) =>
+            Task.FromResult(new OperationResult<bool>(
+                OperationStatus.TransportError,
+                false,
+                "Simulated disconnect failure.",
+                "DisconnectFailed",
+                DateTimeOffset.UtcNow,
+                true));
+
+        public Task<OperationResult<byte[]>> SendAsync(byte[] request, TimeSpan timeout, CancellationToken ct) =>
+            inner.SendAsync(request, timeout, ct);
+
+        public ValueTask DisposeAsync() => inner.DisposeAsync();
     }
 
     /// <summary>A writer that tells the test about each line while the scan is still running.</summary>
