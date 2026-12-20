@@ -11,4 +11,14 @@ public interface IReportFileService
 
     /// <summary>Writes the report. Throws <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/> on failure.</summary>
     void Write(string path, string content);
+
+    /// <summary>
+    /// Asks the user where to save a PDF. Returns null when the user cancels. A service that cannot save PDF files
+    /// keeps this default, which behaves as a cancelled dialog.
+    /// </summary>
+    string? PickPdfSavePath(string suggestedFileName) => null;
+
+    /// <summary>Writes binary content (the PDF). Same failure behavior as <see cref="Write"/>.</summary>
+    void WriteBytes(string path, byte[] content)
+        => throw new NotSupportedException("This report file service cannot write binary files.");
 }
