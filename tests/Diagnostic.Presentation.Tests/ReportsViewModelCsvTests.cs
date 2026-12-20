@@ -73,15 +73,25 @@ public class ReportsViewModelCsvTests
     }
 
     [Fact]
+    public async Task ExportIsEnabledExactlyWhenTheLastScanFoundACode()
+    {
+        var h = new Harness();
+        await h.ConnectAndScanAsync();
+        var vm = Create(h, new FakeExport());
+
+        var hasCodes = h.Session.LastScan.Any(ecu => ecu.Dtcs.Count > 0);
+
+        Assert.Equal(hasCodes, vm.ExportDtcCsvCommand.CanExecute(null));
+    }
+
+    [Fact]
     public async Task Export_WritesTheCodesOfTheLastScanToThePickedPath()
     {
         var h = new Harness();
         await h.ConnectAndScanAsync();
         var export = new FakeExport();
         var vm = Create(h, export);
-        Assert.Skip(h.Session.LastScan.Any(ecu => ecu.Dtcs.Count > 0) ? null : "the simulated scan has no codes");
 
-        Assert.True(vm.ExportDtcCsvCommand.CanExecute(null));
         vm.ExportDtcCsvCommand.Execute(null);
 
         Assert.Equal("dtc-20261201-083015.csv", export.SuggestedName);
