@@ -26,26 +26,14 @@ public static class LiveDataCsvBuilder
         foreach (var (s, sample) in rows)
         {
             sb.Append(sample.TimestampUtc.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture))
-              .Append(',').Append(Text(s.ParameterId))
-              .Append(',').Append(Text(s.Name))
+              .Append(',').Append(CsvEscaper.Text(s.ParameterId))
+              .Append(',').Append(CsvEscaper.Text(s.Name))
               .Append(',').Append(sample.Value.ToString("R", CultureInfo.InvariantCulture))
-              .Append(',').Append(Text(s.Unit))
+              .Append(',').Append(CsvEscaper.Text(s.Unit))
               .Append(',').Append(sample.IsSimulated ? "true" : "false")
               .Append("\r\n");
         }
 
         return sb.ToString();
-    }
-
-    private static string Text(string value)
-    {
-        if (value.Length > 0 && value[0] is '=' or '+' or '-' or '@' or '\t' or '\r')
-        {
-            value = "'" + value;
-        }
-
-        return value.IndexOfAny(new[] { ',', '"', '\r', '\n' }) >= 0
-            ? "\"" + value.Replace("\"", "\"\"") + "\""
-            : value;
     }
 }
