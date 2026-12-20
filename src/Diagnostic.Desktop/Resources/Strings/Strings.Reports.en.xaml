@@ -3,4 +3,8 @@
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
     <sys:String x:Key="RepSavePdf">Save as PDF</sys:String>
     <sys:String x:Key="RepPdfNote">The pages of the PDF are images, so the text in it cannot be selected or searched. The HTML report keeps selectable text.</sys:String>
+    <sys:String x:Key="LiveExportCsv">Export CSV</sys:String>
+    <sys:String x:Key="LiveExportSaved">CSV saved:</sys:String>
+    <sys:String x:Key="LiveExportCancelled">Export cancelled.</sys:String>
+    <sys:String x:Key="LiveExportFailed">The CSV could not be saved:</sys:String>
 </ResourceDictionary>

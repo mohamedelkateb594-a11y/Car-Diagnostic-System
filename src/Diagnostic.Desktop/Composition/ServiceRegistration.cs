@@ -89,6 +89,7 @@ public static class ServiceRegistration
         services.AddSingleton(LocalizationService.Instance);
         services.AddSingleton<INavigationService, NavigationService>();
         services.AddSingleton<IReportFileService, ReportFileService>();
+        services.AddSingleton<IExportFileService, ExportFileService>();
 
         // SWAP POINT: the PDF renderer. WpfReportPdfRenderer needs no third-party library; replace this registration
         // with a text-based PDF library once one with a suitable license is chosen.
