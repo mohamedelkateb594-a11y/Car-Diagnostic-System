@@ -114,7 +114,8 @@ public static class ServiceRegistration
                 sp.GetRequiredService<IReportFileService>(),
                 key => localization[key],
                 () => localization.Current == AppLanguage.Arabic,
-                pdf: sp.GetRequiredService<IReportPdfRenderer>());
+                pdf: sp.GetRequiredService<IReportPdfRenderer>(),
+                export: sp.GetRequiredService<IExportFileService>());
         });
 
         // Only with the real VCI layer: connection state and log, and the link between the connection and the session.
