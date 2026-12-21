@@ -52,6 +52,8 @@ public sealed record EcuDefinitionRow(
 /// (1) what the ECU itself reported, read through <see cref="IDiagnosticService.ReadEcuInfoAsync"/>, and
 /// (2) reference definitions for the vehicle, from <see cref="VehicleDataService"/>. The second never replaces,
 /// fills in or corrects the first. Read-only.
+/// The definitions follow the user's chosen reference vehicle by themselves: choosing, changing or removing it
+/// refreshes them without a button press.
 /// </summary>
 public sealed class EcuInfoViewModel : EcuScopedViewModel
 {
@@ -64,6 +66,11 @@ public sealed class EcuInfoViewModel : EcuScopedViewModel
 
     private IReadOnlyList<EcuDefinitionRow> _definitionRows = Array.Empty<EcuDefinitionRow>();
     private DefinitionState _definitionState = DefinitionState.NotLookedUp;
+    private bool _fromReference;
+    private VehicleVariantInfo? _lastReference;
+    private int _loadStamp;
+    private int _requestGeneration;
+    private Task _refreshTask = Task.CompletedTask;
     private string? _definitionDetail;
     private string? _variantText;
     private string? _variantSourceName;
@@ -88,11 +95,14 @@ public sealed class EcuInfoViewModel : EcuScopedViewModel
         LookupDefinitionsCommand = Track(new AsyncRelayCommand(
             LookupDefinitionsAsync, () => !IsBusy));
 
+        _lastReference = Session.ReferenceVehicle;
+
         PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(SelectedEcu))
             {
                 RefreshNameMatches();
+                UpdateAvailabilityStatus();
             }
         };
         Session.PropertyChanged += OnSessionChanged;
@@ -110,12 +120,21 @@ public sealed class EcuInfoViewModel : EcuScopedViewModel
     /// <summary>Looks up reference definitions only (works without an ECU read).</summary>
     public AsyncRelayCommand LookupDefinitionsCommand { get; }
 
+    /// <summary>
+    /// Completes when the last automatic refresh (started by a change of the reference vehicle) has finished.
+    /// Lets tests and callers wait for the screen to settle; it never throws.
+    /// </summary>
+    public Task PendingRefresh => _refreshTask;
+
     /// <summary>Source label of the rows above: the real engine, or the simulated one.</summary>
     public string LiveSourceKey => Session.IsSimulated ? "EcuSrcLiveSimulated" : "EcuSrcLive";
 
     public DefinitionState DefinitionLookup => _definitionState;
 
-    public string DefinitionStatusKey => $"DefState_{_definitionState}";
+    /// <summary>A match that came from the user's own choice is labelled as such.</summary>
+    public string DefinitionStatusKey => _definitionState == DefinitionState.Matched && _fromReference
+        ? "DefState_MatchedManual"
+        : $"DefState_{_definitionState}";
 
     public bool HasMatchedVariant => _definitionState == DefinitionState.Matched;
 
@@ -169,18 +188,68 @@ public sealed class EcuInfoViewModel : EcuScopedViewModel
     {
         Rows.Clear();
         ClearDefinitions();
+        UpdateAvailabilityStatus();
+
+        // A hand-picked reference does not depend on the scan, so it is shown again, now with the name hints.
+        if (Session.ReferenceVehicle is not null)
+        {
+            ScheduleRefresh();
+        }
     }
 
     private void OnSessionChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(AppSession.Vehicle))
+        if (e.PropertyName == nameof(AppSession.ReferenceVehicle))
         {
-            // The definitions were matched to a vehicle that is no longer the current one.
-            ClearDefinitions();
+            var current = Session.ReferenceVehicle;
+            if (!Equals(current, _lastReference))
+            {
+                _lastReference = current;
+                ClearDefinitions();
+
+                // Chosen, changed or removed: look the definitions up again by themselves. Without a reference
+                // this falls back to the connected car's own identity, or says that there is no vehicle.
+                ScheduleRefresh();
+            }
+        }
+        else if (e.PropertyName == nameof(AppSession.Vehicle))
+        {
+            // The definitions of a hand-picked reference do not depend on the car, so they stay.
+            if (_lastReference is null)
+            {
+                // They were matched to a vehicle that is no longer the current one.
+                ClearDefinitions();
+            }
         }
         else if (e.PropertyName == nameof(AppSession.Info))
         {
             OnPropertyChanged(nameof(LiveSourceKey));
+            UpdateAvailabilityStatus();
+        }
+    }
+
+    /// <summary>
+    /// Says why there is nothing to show yet: no session, or an ECU that was not read. "No scan" has its own hint in the
+    /// view. Never overwrites the status of a read that produced rows.
+    /// </summary>
+    private void UpdateAvailabilityStatus()
+    {
+        if (Rows.Count > 0 || IsBusy)
+        {
+            return;
+        }
+
+        if (!Session.IsActive)
+        {
+            SetStatus("EcuInfoNoSession");
+        }
+        else if (SelectedEcu is null)
+        {
+            SetStatus(null);
+        }
+        else
+        {
+            SetStatus("EcuInfoNotRead");
         }
     }
 
@@ -222,8 +291,36 @@ public sealed class EcuInfoViewModel : EcuScopedViewModel
 
     private Task LookupDefinitionsAsync() => RunBusyAsync(LoadDefinitionsAsync);
 
+    // Refreshes run one after another, and a request that a newer one has replaced is skipped.
+    private void ScheduleRefresh()
+    {
+        var generation = ++_requestGeneration;
+        _refreshTask = RefreshAsync(_refreshTask, generation);
+    }
+
+    private async Task RefreshAsync(Task previous, int generation)
+    {
+        await previous;
+        if (generation != _requestGeneration)
+        {
+            return;
+        }
+
+        try
+        {
+            await LoadDefinitionsAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "{Screen}: refreshing the definitions failed", nameof(EcuInfoViewModel));
+            SetState(DefinitionState.Error, ex.Message);
+        }
+    }
+
     private async Task LoadDefinitionsAsync()
     {
+        // A newer load started meanwhile makes this one stale: it must not write anything after that.
+        var stamp = ++_loadStamp;
         ClearDefinitions();
 
         var reader = _vehicleData.Reader;
@@ -239,10 +336,11 @@ public sealed class EcuInfoViewModel : EcuScopedViewModel
         DefinitionDataVersion = _vehicleData.Definitions?.DataVersion;
         ContainsSampleData = _vehicleData.Definitions?.ContainsSampleData ?? false;
 
+        var reference = Session.ReferenceVehicle;
         var vehicle = Session.Vehicle;
         var hasVin = !string.IsNullOrWhiteSpace(vehicle?.Vin);
         var hasMakeModel = !string.IsNullOrWhiteSpace(vehicle?.Make) && !string.IsNullOrWhiteSpace(vehicle?.Model);
-        if (vehicle is null || (!hasVin && !hasMakeModel))
+        if (reference is null && (vehicle is null || (!hasVin && !hasMakeModel)))
         {
             SetState(DefinitionState.NoVehicle, null);
             return;
@@ -251,15 +349,28 @@ public sealed class EcuInfoViewModel : EcuScopedViewModel
         try
         {
             IReadOnlyList<VehicleVariantInfo> variants = Array.Empty<VehicleVariantInfo>();
-            if (hasVin)
+            if (reference is not null)
             {
-                variants = await reader.FindByVinAsync(vehicle.Vin!, CancellationToken.None);
+                // The user's explicit choice replaces the search; the car's own identity is left untouched.
+                variants = new[] { reference };
+            }
+            else
+            {
+                if (hasVin)
+                {
+                    variants = await reader.FindByVinAsync(vehicle!.Vin!, CancellationToken.None);
+                }
+
+                if (variants.Count == 0 && hasMakeModel)
+                {
+                    variants = await reader.SearchAsync(
+                        vehicle!.Make, vehicle.Model, vehicle.ModelYear, vehicle.Engine, CancellationToken.None);
+                }
             }
 
-            if (variants.Count == 0 && hasMakeModel)
+            if (stamp != _loadStamp)
             {
-                variants = await reader.SearchAsync(
-                    vehicle.Make, vehicle.Model, vehicle.ModelYear, vehicle.Engine, CancellationToken.None);
+                return;
             }
 
             var ordered = variants.OrderByDescending(variant => variant.Confidence).ToList();
@@ -291,10 +402,6 @@ public sealed class EcuInfoViewModel : EcuScopedViewModel
             }
 
             var variantSource = await SourceAsync(best.SourceId);
-            VariantText = Describe(best);
-            VariantSourceName = variantSource?.Name ?? best.SourceId;
-            VariantVerificationKey = $"DefVerification_{best.Verification}";
-
             var ecus = await reader.GetEcusAsync(best.DefinitionId, CancellationToken.None);
             var rows = new List<EcuDefinitionRow>();
             foreach (var ecu in ecus)
@@ -312,12 +419,26 @@ public sealed class EcuInfoViewModel : EcuScopedViewModel
                     "DefMatchNoEcu"));
             }
 
+            if (stamp != _loadStamp)
+            {
+                return;
+            }
+
+            VariantText = Describe(best);
+            VariantSourceName = variantSource?.Name ?? best.SourceId;
+            VariantVerificationKey = $"DefVerification_{best.Verification}";
             _definitionRows = rows;
+            _fromReference = reference is not null;
             SetState(DefinitionState.Matched, null);
             RefreshNameMatches();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            if (stamp != _loadStamp)
+            {
+                return;
+            }
+
             ClearDefinitions();
             SetState(DefinitionState.Error, ex.Message);
         }
@@ -350,6 +471,7 @@ public sealed class EcuInfoViewModel : EcuScopedViewModel
         ContainsSampleData = false;
         DefinitionDataVersion = null;
         SetState(DefinitionState.NotLookedUp, null);
+        _fromReference = false;
     }
 
     private void SetState(DefinitionState state, string? detail)

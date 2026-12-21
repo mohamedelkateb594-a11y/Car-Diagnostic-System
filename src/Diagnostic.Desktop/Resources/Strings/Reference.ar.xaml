@@ -1,0 +1,22 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <sys:String x:Key="RefTitle">السيارة المرجعية</sys:String>
+    <sys:String x:Key="RefLoad">بحث حسب اختيار السيارة</sys:String>
+    <sys:String x:Key="RefUse">استخدم هذه السيارة</sys:String>
+    <sys:String x:Key="RefClear">إزالة</sys:String>
+    <sys:String x:Key="RefNoMatch">لا توجد تعريفات مطابقة لاختيار السيارة الحالي.</sys:String>
+    <sys:String x:Key="RefUnverified">اختيار يدوي، غير متحقق منه مع السيارة المتصلة.</sys:String>
+    <sys:String x:Key="DefState_MatchedManual">تُعرض السيارة المرجعية التي اخترتها (غير متحقق منها مع السيارة).</sys:String>
+    <sys:String x:Key="EcuInfoNoSession">غير متصل. اتصل بسيارة لقراءة معلومات الوحدة. التعريفات المرجعية أدناه لا تحتاج إلى اتصال.</sys:String>
+    <sys:String x:Key="EcuInfoNotRead">لم تُقرأ هذه الوحدة بعد. اضغط «قراءة» لطلب بيانات تعريفها.</sys:String>
+    <sys:String x:Key="ScanSelectHint">اضغط على وحدة استجابت لاستخدامها في شاشات الأعطال والبيانات المباشرة وFreeze Frame ومعلومات الوحدة. كل شاشة تقرأ الوحدة المختارة فقط.</sys:String>
+    <sys:String x:Key="ScanNoSelection">لم تُختر وحدة. شغّل المسح ثم اختر وحدة استجابت.</sys:String>
+    <sys:String x:Key="ScanNotSelectable">هذه الوحدة لم تستجب في آخر مسح، فلا يمكن اختيارها.</sys:String>
+    <sys:String x:Key="OriginSession_None">البيانات: لا توجد جلسة مع سيارة.</sys:String>
+    <sys:String x:Key="OriginSession_Simulated">البيانات: جلسة تجريبية (محاكاة). القيم من المحاكي الداخلي وليست من سيارة.</sys:String>
+    <sys:String x:Key="OriginSession_Live">البيانات: جهاز متصل. القيم هي ما أعاده الجهاز من السيارة، تُعرض كما وصلت دون أي تحقق من صحتها.</sys:String>
+    <sys:String x:Key="OriginDefs_Unavailable">التعريفات المرجعية: غير محمّلة.</sys:String>
+    <sys:String x:Key="OriginDefs_Sample">التعريفات المرجعية: الملف يحتوي على بيانات عيّنة غير متحقق منها. لا تعتمد عليها في إصلاح حقيقي.</sys:String>
+    <sys:String x:Key="OriginDefs_Loaded">التعريفات المرجعية: محمّلة. كل إدخال يعرض مصدره وحالة التحقق الخاصة به.</sys:String>
+</ResourceDictionary>

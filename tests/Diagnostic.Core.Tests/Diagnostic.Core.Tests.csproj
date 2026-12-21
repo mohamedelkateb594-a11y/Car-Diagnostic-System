@@ -25,6 +25,8 @@
     <ProjectReference Include="..\..\src\Adapters.Abstractions\Adapters.Abstractions.csproj" />
     <ProjectReference Include="..\..\src\Diagnostic.Core\Diagnostic.Core.csproj" />
     <ProjectReference Include="..\..\src\Adapters.Mock\Adapters.Mock.csproj" />
+    <ProjectReference Include="..\..\src\Adapters.Vci\Adapters.Vci.csproj" />
+    <ProjectReference Include="..\..\tools\Diagnostic.Cli\Diagnostic.Cli.csproj" />
   </ItemGroup>
 
 </Project>

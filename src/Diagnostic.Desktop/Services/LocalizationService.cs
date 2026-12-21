@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Globalization;
 using System.Windows;
 using Diagnostic.Presentation.Mvvm;
@@ -44,15 +45,27 @@ public sealed class LocalizationService : ObservableObject
     public void Apply(AppLanguage language)
     {
         var code = language == AppLanguage.Arabic ? "ar" : "en";
-        var strings = new ResourceDictionary
+        var strings = Load($"Strings.{code}.xaml");
+        strings.MergedDictionaries.Add(Load($"Reference.{code}.xaml"));
+
+        // The strings of the VCI status screen and of the PDF report are in their own files, so the shared file stays as it is.
+        foreach (var extra in new[] { "Strings.Vci", "Strings.Reports" })
         {
-            Source = new Uri(
-                $"pack://application:,,,/Diagnostic.Desktop;component/Resources/Strings/Strings.{code}.xaml",
-                UriKind.Absolute)
-        };
+            foreach (DictionaryEntry entry in Load($"{extra}.{code}.xaml"))
+            {
+                strings[entry.Key] = entry.Value;
+            }
+        }
 
         Use(language, strings);
     }
+
+    private static ResourceDictionary Load(string fileName) => new()
+    {
+        Source = new Uri(
+            $"pack://application:,,,/Diagnostic.Desktop;component/Resources/Strings/{fileName}",
+            UriKind.Absolute)
+    };
 
     public void Toggle()
         => Apply(_current == AppLanguage.English ? AppLanguage.Arabic : AppLanguage.English);
