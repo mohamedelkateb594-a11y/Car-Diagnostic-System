@@ -1,11 +1,12 @@
 """Local data tool: python -m vehicle_db <command>. All output is JSON on stdout; errors go to stderr with exit code 2.
-Commands: init, validate, import, update, pack, info, search, vpic-fetch, vpic-convert."""
+Exception: `coverage` prints Markdown unless --format json or --out is given.
+Commands: init, validate, import, update, pack, info, search, coverage, vpic-fetch, vpic-convert."""
 import argparse, json, sys
 from .database import connect, init_db, load_seed
 from .importer import validate_payload, import_payload, ImportValidationError
 from .updater import apply_update_package, build_update_package, current_data_version, UpdateError
 from .search import search_vehicles, list_dtcs
-from . import vpic
+from . import coverage, vpic
 
 def _load(path):
     with open(path, encoding="utf-8") as f: return json.load(f)
@@ -29,6 +30,9 @@ def main(argv=None):
     p = sub.add_parser("search", help="search vehicles or list DTCs"); db_arg(p)
     for a in ("make", "model", "engine"): p.add_argument("--" + a)
     p.add_argument("--year", type=int); p.add_argument("--confirmed-only", action="store_true"); p.add_argument("--dtcs", action="store_true", help="list DTCs instead of vehicles")
+    p = sub.add_parser("coverage", help="what the data covers and what it does not (Markdown report or JSON statistics)")
+    p.add_argument("--db", help="SQLite file to report on (default: a temporary database built from the bundled reviewed sources)")
+    p.add_argument("--format", choices=("md", "json"), default="md"); p.add_argument("-o", "--out", help="write the report to this file")
     p = sub.add_parser("vpic-fetch", help="download model lists from NHTSA vPIC (needs internet) and write an import payload")
     p.add_argument("--make", nargs="+", required=True); p.add_argument("--years", required=True, help="e.g. 2015 or 2015-2020 (vPIC supports > 1995)")
     p.add_argument("--vehicle-type"); p.add_argument("--retrieved-at"); p.add_argument("--out", required=True)
@@ -45,6 +49,19 @@ def main(argv=None):
                 with open(args.out, "w", encoding="utf-8") as f: json.dump(pkg, f, ensure_ascii=False)
                 _out({"written": args.out, "version": pkg["version"], "sha256": pkg["sha256"]})
             else: _out(pkg)
+            return 0
+        if args.cmd == "coverage":
+            c = init_db(connect(args.db or ":memory:"))
+            try:
+                if not args.db: load_seed(c)
+                stats = coverage.collect(c)
+            finally:
+                c.close()
+            text = json.dumps(stats, ensure_ascii=False, indent=2) if args.format == "json" else coverage.render_markdown(stats)
+            if args.out:
+                with open(args.out, "w", encoding="utf-8", newline="\n") as f: f.write(text if text.endswith("\n") else text + "\n")
+                _out({"written": args.out, "format": args.format})
+            else: print(text)
             return 0
         if args.cmd in ("vpic-fetch", "vpic-convert"):
             import datetime, os, time

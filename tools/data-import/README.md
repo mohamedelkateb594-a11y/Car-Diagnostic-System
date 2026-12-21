@@ -1,7 +1,7 @@
 # data-import (Developer B)
 
 Validates and imports vehicle-definition data into SQLite (`data/vehicle-definitions`). Python 3.10+, standard library only, no packages to install.
-This tool is not part of the .NET build; run its tests by hand (63 tests):
+This tool is not part of the .NET build. Its tests run in the VehicleData CI workflow, and by hand:
 
 ```
 cd tools/data-import
@@ -17,10 +17,20 @@ pack     payload.json --version N -o update_vN.json
 update   --db FILE update_vN.json [--on-conflict ...]   # checksum + strictly increasing version
 info     --db FILE                                 # counts, data version, sources by verification level
 search   --db FILE [--make --model --engine --year] [--confirmed-only] [--dtcs]
+coverage [--db FILE] [--format md|json] [-o FILE]  # what the data covers and what it does not
 vpic-fetch   --make honda toyota --years 2015-2020 --out vpic_payload.json [--save-raw raw/]   # needs internet
 vpic-convert raw/*.json --out vpic_payload.json    # offline
 ```
 Exit code 0 = ok, 2 = rejected (message on stderr, database unchanged). `VEHICLE_DEFS_DIR` overrides the data folder.
+
+## Coverage report
+`coverage` computes, from the database content only, what the reviewed data covers (manufacturers, models, variants, trouble codes by system, PIDs, identifiers, services, ECUs, sources) and a list of **gaps** derived from those numbers (for example: no vehicle-specific ECU definitions, no confirmed generic codes for a DTC system, sources marked UNCHECKED, variants without a market). It prints Markdown (default) or JSON statistics, or writes a file with `-o`. Without `--db` it reports on the bundled reviewed sources.
+
+The published copy is `docs/vehicle-data/COVERAGE.md`. A test fails when it is out of date; regenerate it after changing the data:
+```
+python3 -m vehicle_db coverage -o ../../docs/vehicle-data/COVERAGE.md
+```
+Coverage is not compatibility: a vehicle in the report has engine data from its source, which says nothing about whether it was tested with a VCI.
 
 ## Rules the tool enforces
 - **Never overwrites silently.** An incoming record that differs from an existing one is a conflict: `import`/`update` refuse by default (`--on-conflict fail`, nothing written); `skip` keeps the existing record; `update` overwrites and reports `updated` in the result. Importing never replaces the source of an existing manufacturer/model or erases a known country.
@@ -45,4 +55,3 @@ import_payload(c, payload, on_conflict="fail")
 
 ## Limits
 - Update packages carry sha256 integrity only, not authenticity; add a signature before remote distribution (`updater._verify_integrity`).
-- The CI workflow does not run these Python tests (the workflow is owned by Developer A); a step would be `python3 -m unittest discover -s tools/data-import/tests`.
