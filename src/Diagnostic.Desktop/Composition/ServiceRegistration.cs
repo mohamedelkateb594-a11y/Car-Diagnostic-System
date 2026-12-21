@@ -89,6 +89,11 @@ public static class ServiceRegistration
         services.AddSingleton(LocalizationService.Instance);
         services.AddSingleton<INavigationService, NavigationService>();
         services.AddSingleton<IReportFileService, ReportFileService>();
+        services.AddSingleton<IExportFileService, ExportFileService>();
+
+        // SWAP POINT: the PDF renderer. WpfReportPdfRenderer needs no third-party library; replace this registration
+        // with a text-based PDF library once one with a suitable license is chosen.
+        services.AddSingleton<IReportPdfRenderer, WpfReportPdfRenderer>();
 
         // Singletons so a screen keeps its results while the user moves between screens.
         services.AddSingleton<DashboardViewModel>();
@@ -108,7 +113,9 @@ public static class ServiceRegistration
                 sp.GetRequiredService<AppSession>(),
                 sp.GetRequiredService<IReportFileService>(),
                 key => localization[key],
-                () => localization.Current == AppLanguage.Arabic);
+                () => localization.Current == AppLanguage.Arabic,
+                pdf: sp.GetRequiredService<IReportPdfRenderer>(),
+                export: sp.GetRequiredService<IExportFileService>());
         });
 
         // Only with the real VCI layer: connection state and log, and the link between the connection and the session.

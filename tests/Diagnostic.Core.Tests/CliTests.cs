@@ -28,6 +28,15 @@ public class CliTests
     }
 
     [Fact]
+    public async Task Simulate_does_not_show_permanent_codes_because_their_layout_is_unverified()
+    {
+        var (code, text) = await RunAsync(["--simulate"]);
+
+        Assert.Equal(0, code);
+        Assert.DoesNotContain("ermanent", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Devices_lists_the_simulated_mock_devices()
     {
         var (code, text) = await RunAsync(["--devices"]);

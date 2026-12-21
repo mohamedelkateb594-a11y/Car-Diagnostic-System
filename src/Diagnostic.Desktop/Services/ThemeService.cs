@@ -15,6 +15,9 @@ public sealed class ThemeService
 
     public AppTheme Current { get; private set; } = AppTheme.Light;
 
+    /// <summary>Raised after the theme was applied (also by <see cref="Toggle"/>). Used to remember the choice.</summary>
+    public event Action<AppTheme>? Changed;
+
     public void Apply(AppTheme theme)
     {
         var application = Application.Current
@@ -32,6 +35,7 @@ public sealed class ThemeService
         };
         merged.Add(_active);
         Current = theme;
+        Changed?.Invoke(theme);
     }
 
     public void Toggle() => Apply(Current == AppTheme.Light ? AppTheme.Dark : AppTheme.Light);

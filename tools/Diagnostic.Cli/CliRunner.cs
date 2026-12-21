@@ -11,6 +11,7 @@ namespace Diagnostic.Cli;
 /// Read-only console scanner: every ECU is listed with its own trouble codes and live data. It goes through the
 /// same stack as the desktop app (providers, AutoCanVciAdapter, VciConnectionManager, DiagnosticService), so
 /// SocketCAN, J2534, SLCAN and the SIMULATED Mock VCI devices all work here. It never writes to the vehicle.
+/// Permanent trouble codes (service 0A) are NOT shown: the layout of the 4A answer is not verified.
 /// </summary>
 public static class CliRunner
 {
@@ -78,8 +79,7 @@ public static class CliRunner
             }
 
             await using var manager = new VciConnectionManager(new AutoCanVciAdapter(providers, DetectWindow));
-            return await ScanAsync(
-                new DiagnosticService(manager), adapterId, args.Contains("--watch"), output, ct);
+            return await ScanAsync(manager, adapterId, args.Contains("--watch"), output, ct);
         }
         catch (OperationCanceledException)
         {
@@ -90,6 +90,110 @@ public static class CliRunner
             output.WriteLine($"Adapter error: {ex.Message}");
             return 2;
         }
+    }
+
+    /// <summary>
+    /// Scans over an existing connection manager. The diagnostic session it starts is always ended, whether the
+    /// scan succeeds, fails, stops early or is cancelled (cancellation reaches the caller as an exception).
+    /// Returns 0 on success and 2 when the vehicle could not be read.
+    /// </summary>
+    public static async Task<int> ScanAsync(
+        VciConnectionManager manager, string adapterId, bool watch, TextWriter output, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(manager);
+        ArgumentNullException.ThrowIfNull(output);
+
+        var service = new DiagnosticService(manager);
+        var session = await service.StartSessionAsync(adapterId, null, ct);
+        if (session.Data is null)
+        {
+            output.WriteLine($"Connection failed: {session.Status}. {session.Message}");
+            return 2;
+        }
+
+        var id = session.Data.SessionId;
+        int scanExitCode;
+        OperationResult<bool> closeResult;
+        try
+        {
+            scanExitCode = await ScanConnectedAsync(service, manager, id, session.Data.IsSimulated, watch, output, ct);
+        }
+        finally
+        {
+            closeResult = await service.EndSessionAsync(id, CancellationToken.None);
+        }
+
+        if (closeResult.Status != OperationStatus.Success)
+        {
+            output.WriteLine($"Session close failed: {closeResult.Status}. {closeResult.ErrorCode}. {closeResult.Message}");
+            return 2;
+        }
+
+        return scanExitCode;
+    }
+
+    private static async Task<int> ScanConnectedAsync(
+        DiagnosticService service,
+        VciConnectionManager manager,
+        Guid id,
+        bool simulated,
+        bool watch,
+        TextWriter output,
+        CancellationToken ct)
+    {
+        if (simulated)
+        {
+            output.WriteLine("SIMULATED data, no vehicle is connected.");
+        }
+
+        var vin = await service.ReadVehicleIdentityAsync(id, ct);
+        output.WriteLine($"VIN: {vin.Data?.Vin ?? $"not read ({vin.Status})"}");
+
+        var scan = await service.FullScanAsync(id, ct);
+        if (scan.Data is null || scan.Data.Count == 0)
+        {
+            output.WriteLine($"No ECU answered: {scan.Status}. {scan.Message}");
+            return 2;
+        }
+
+        var vinReader = new EcuVinReader(manager);
+        var answered = new List<string>();
+        foreach (var ecu in scan.Data)
+        {
+            output.WriteLine($"== ECU {ecu.EcuId} ({ecu.Status})");
+            if (ecu.Status != EcuScanStatus.Responded)
+            {
+                continue;
+            }
+
+            output.WriteLine($"  Trouble codes: {ecu.Dtcs.Count()}");
+            foreach (var dtc in ecu.Dtcs)
+            {
+                output.WriteLine(
+                    $"    {dtc.Code}{(dtc.IsConfirmed ? " stored" : string.Empty)}{(dtc.IsPending ? " pending" : string.Empty)}");
+            }
+
+            await PrintEcuVinAsync(vinReader, ecu.EcuId, output, ct);
+            if (await PrintLiveAsync(service, id, ecu.EcuId, output, ct))
+            {
+                answered.Add(ecu.EcuId);
+            }
+        }
+
+        while (watch && answered.Count > 0 && !ct.IsCancellationRequested)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
+            foreach (var ecu in answered)
+            {
+                output.WriteLine($"== ECU {ecu}");
+                if (!await PrintLiveAsync(service, id, ecu, output, ct))
+                {
+                    return 2;
+                }
+            }
+        }
+
+        return 0;
     }
 
     private static int ListDevices(IReadOnlyList<ICanChannelSourceProvider> providers, TextWriter output)
@@ -109,71 +213,15 @@ public static class CliRunner
         return 0;
     }
 
-    private static async Task<int> ScanAsync(
-        DiagnosticService service, string adapterId, bool watch, TextWriter output, CancellationToken ct)
+    private static async Task PrintEcuVinAsync(
+        EcuVinReader reader, string ecu, TextWriter output, CancellationToken ct)
     {
-        var session = await service.StartSessionAsync(adapterId, null, ct);
-        if (session.Data is null)
+        // Not every ECU holds the VIN, so a missing one is not reported as a problem.
+        var vin = await reader.ReadAsync(ecu, ct);
+        if (vin.Status == OperationStatus.Success && vin.Data is not null)
         {
-            output.WriteLine($"Connection failed: {session.Status}. {session.Message}");
-            return 2;
+            output.WriteLine($"  VIN of this ECU: {vin.Data}");
         }
-
-        var id = session.Data.SessionId;
-        if (session.Data.IsSimulated)
-        {
-            output.WriteLine("SIMULATED data, no vehicle is connected.");
-        }
-
-        var vin = await service.ReadVehicleIdentityAsync(id, ct);
-        output.WriteLine($"VIN: {vin.Data?.Vin ?? $"not read ({vin.Status})"}");
-
-        var scan = await service.FullScanAsync(id, ct);
-        if (scan.Data is null || scan.Data.Count == 0)
-        {
-            output.WriteLine($"No ECU answered: {scan.Status}. {scan.Message}");
-            await service.EndSessionAsync(id, CancellationToken.None);
-            return 2;
-        }
-
-        var answered = new List<string>();
-        foreach (var ecu in scan.Data)
-        {
-            output.WriteLine($"== ECU {ecu.EcuId} ({ecu.Status})");
-            if (ecu.Status != EcuScanStatus.Responded)
-            {
-                continue;
-            }
-
-            output.WriteLine($"  Trouble codes: {ecu.Dtcs.Count()}");
-            foreach (var dtc in ecu.Dtcs)
-            {
-                output.WriteLine(
-                    $"    {dtc.Code}{(dtc.IsConfirmed ? " stored" : string.Empty)}{(dtc.IsPending ? " pending" : string.Empty)}");
-            }
-
-            if (await PrintLiveAsync(service, id, ecu.EcuId, output, ct))
-            {
-                answered.Add(ecu.EcuId);
-            }
-        }
-
-        while (watch && answered.Count > 0 && !ct.IsCancellationRequested)
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
-            foreach (var ecu in answered)
-            {
-                output.WriteLine($"== ECU {ecu}");
-                if (!await PrintLiveAsync(service, id, ecu, output, ct))
-                {
-                    await service.EndSessionAsync(id, CancellationToken.None);
-                    return 2;
-                }
-            }
-        }
-
-        await service.EndSessionAsync(id, CancellationToken.None);
-        return 0;
     }
 
     private static async Task<bool> PrintLiveAsync(

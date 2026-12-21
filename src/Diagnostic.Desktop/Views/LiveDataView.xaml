@@ -37,6 +37,9 @@
                         Content="{Binding [LiveStart], Source={x:Static services:LocalizationService.Instance}}" />
                 <Button Style="{StaticResource Button.Default}" Margin="8,0,0,0" Command="{Binding StopCommand}"
                         Content="{Binding [LiveStop], Source={x:Static services:LocalizationService.Instance}}" />
+                <Button Style="{StaticResource Button.Default}" Margin="8,0,0,0" Command="{Binding ExportCsvCommand}"
+                        Visibility="{Binding CanExport, Converter={StaticResource BoolToVis}}"
+                        Content="{Binding [LiveExportCsv], Source={x:Static services:LocalizationService.Instance}}" />
             </StackPanel>
 
             <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,12,0,4" TextWrapping="Wrap"

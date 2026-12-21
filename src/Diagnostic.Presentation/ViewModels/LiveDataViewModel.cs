@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using Contracts;
 using Diagnostic.Presentation.Mvvm;
+using Diagnostic.Presentation.Services;
 using Microsoft.Extensions.Logging;
 
 namespace Diagnostic.Presentation.ViewModels;
@@ -8,6 +9,8 @@ namespace Diagnostic.Presentation.ViewModels;
 public sealed class LiveDataViewModel : EcuScopedViewModel
 {
     private readonly IDiagnosticService _diagnostics;
+    private readonly IExportFileService? _export;
+    private readonly Func<DateTimeOffset> _clock;
     private CancellationTokenSource? _cts;
     private string _parameterIdsText = string.Empty;
     private bool _isRunning;
@@ -16,14 +19,22 @@ public sealed class LiveDataViewModel : EcuScopedViewModel
     public LiveDataViewModel(
         IDiagnosticService diagnostics,
         AppSession session,
-        ILogger<LiveDataViewModel>? logger = null)
+        ILogger<LiveDataViewModel>? logger = null,
+        IExportFileService? export = null,
+        Func<DateTimeOffset>? clock = null)
         : base(session, logger)
     {
         _diagnostics = diagnostics ?? throw new ArgumentNullException(nameof(diagnostics));
+        _export = export;
+        _clock = clock ?? (() => DateTimeOffset.UtcNow);
 
         StartCommand = Track(new AsyncRelayCommand(
             StartAsync, () => Session.IsActive && SelectedEcu is not null && !IsRunning));
         StopCommand = Track(new RelayCommand(_ => Stop(), _ => IsRunning));
+        ExportCsvCommand = Track(new RelayCommand(_ => ExportCsv(), _ => HasSamples));
+
+        // Samples are added to existing series without changing this collection; PollOnceAsync raises the commands then.
+        Series.CollectionChanged += (_, _) => RaiseCanExecuteChanged();
     }
 
     public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(1);
@@ -59,6 +70,14 @@ public sealed class LiveDataViewModel : EcuScopedViewModel
 
     public RelayCommand StopCommand { get; }
 
+    /// <summary>Saves the readings on screen as CSV. Disabled until at least one reading exists.</summary>
+    public RelayCommand ExportCsvCommand { get; }
+
+    /// <summary>True when an export service is available, so the screen can hide the button where it cannot work.</summary>
+    public bool CanExport => _export is not null;
+
+    private bool HasSamples => _export is not null && Series.Any(series => series.Samples.Count > 0);
+
     public void Stop() => _cts?.Cancel();
 
     protected override void OnEcusRefreshed()
@@ -66,6 +85,32 @@ public sealed class LiveDataViewModel : EcuScopedViewModel
         Stop();
         Series.Clear();
         HasSimulatedData = false;
+    }
+
+    private void ExportCsv()
+    {
+        if (_export is null)
+        {
+            return;
+        }
+
+        var now = _clock();
+        var path = _export.PickCsvSavePath($"live-data-{now.UtcDateTime:yyyyMMdd-HHmmss}.csv");
+        if (path is null)
+        {
+            SetStatus("LiveExportCancelled");
+            return;
+        }
+
+        try
+        {
+            _export.WriteText(path, LiveDataCsvBuilder.Build(Series));
+            SetStatus("LiveExportSaved", path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            SetStatus("LiveExportFailed", ex.Message);
+        }
     }
 
     private async Task StartAsync()
@@ -130,6 +175,7 @@ public sealed class LiveDataViewModel : EcuScopedViewModel
             }
 
             HasSimulatedData = Series.Any(candidate => candidate.IsSimulated);
+            RaiseCanExecuteChanged();
             return true;
         }
         catch (OperationCanceledException)

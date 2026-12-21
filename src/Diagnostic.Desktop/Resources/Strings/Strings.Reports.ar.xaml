@@ -1,0 +1,11 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <sys:String x:Key="RepSavePdf">حفظ بصيغة PDF</sys:String>
+    <sys:String x:Key="RepPdfNote">صفحات ملف PDF عبارة عن صور، لذلك لا يمكن تحديد النص الموجود فيه أو البحث فيه. تقرير HTML يحتفظ بنص قابل للتحديد.</sys:String>
+    <sys:String x:Key="LiveExportCsv">تصدير CSV</sys:String>
+    <sys:String x:Key="LiveExportSaved">تم حفظ ملف CSV:</sys:String>
+    <sys:String x:Key="LiveExportCancelled">تم إلغاء التصدير.</sys:String>
+    <sys:String x:Key="LiveExportFailed">تعذّر حفظ ملف CSV:</sys:String>
+    <sys:String x:Key="RepExportDtcCsv">تصدير أعطال المركبة (CSV)</sys:String>
+</ResourceDictionary>

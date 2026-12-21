@@ -1,0 +1,11 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <sys:String x:Key="RepSavePdf">Save as PDF</sys:String>
+    <sys:String x:Key="RepPdfNote">The pages of the PDF are images, so the text in it cannot be selected or searched. The HTML report keeps selectable text.</sys:String>
+    <sys:String x:Key="LiveExportCsv">Export CSV</sys:String>
+    <sys:String x:Key="LiveExportSaved">CSV saved:</sys:String>
+    <sys:String x:Key="LiveExportCancelled">Export cancelled.</sys:String>
+    <sys:String x:Key="LiveExportFailed">The CSV could not be saved:</sys:String>
+    <sys:String x:Key="RepExportDtcCsv">Export trouble codes (CSV)</sys:String>
+</ResourceDictionary>
