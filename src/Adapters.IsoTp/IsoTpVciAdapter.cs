@@ -7,9 +7,9 @@ namespace Adapters.IsoTp;
 /// <summary>
 /// <see cref="IVciAdapter"/> over a frame-level <see cref="ICanChannel"/> using ISO-TP.
 /// It reports transport outcomes only; the protocol layer interprets ECU replies.
-/// It also discovers OBD-II ECUs (<see cref="IEcuDiscoveryAdapter"/>).
+/// It also discovers OBD-II ECUs and talks to one of them (<see cref="IEcuAddressingAdapter"/>).
 /// </summary>
-public sealed class IsoTpVciAdapter : IVciAdapter, IEcuDiscoveryAdapter
+public sealed class IsoTpVciAdapter : IVciAdapter, IEcuAddressingAdapter
 {
     private readonly AdapterInfo _info;
     private readonly Func<ICanChannel> _openChannel;
@@ -132,13 +132,37 @@ public sealed class IsoTpVciAdapter : IVciAdapter, IEcuDiscoveryAdapter
             return Result<byte[]>(OperationStatus.NotConnected, null, "No channel is open.", "NotConnected");
         }
 
-        if (request is null)
+        return await ExchangeAsync(transport, request, timeout, ct).ConfigureAwait(false);
+    }
+
+    public bool CanAddress(string ecuId) =>
+        EcuDiscoveryMapping.TryGetCanAddress(ecuId, _options.IsExtendedId, out _, out _);
+
+    /// <summary>Uses the physical identifiers of the ECU; timeouts and padding stay as configured.</summary>
+    public async Task<OperationResult<byte[]>> SendToEcuAsync(
+        string ecuId, byte[] request, TimeSpan timeout, CancellationToken ct)
+    {
+        var channel = _channel;
+        if (_transport is null || channel is null)
         {
-            return Result<byte[]>(OperationStatus.Failed, null, "A request is required.", "InvalidArgument");
+            return Result<byte[]>(OperationStatus.NotConnected, null, "No channel is open.", "NotConnected");
         }
 
-        var exchange = await transport.ExchangeAsync(request, timeout, ct).ConfigureAwait(false);
-        return Result(exchange.Status, exchange.Value, exchange.Message, exchange.ErrorCode);
+        if (!EcuDiscoveryMapping.TryGetCanAddress(
+                ecuId, _options.IsExtendedId, out var requestId, out var responseId))
+        {
+            return Result<byte[]>(
+                OperationStatus.Unsupported, null, $"'{ecuId}' is not an addressable CAN ECU.", "UnknownEcu");
+        }
+
+        var options = _options with
+        {
+            RequestId = requestId,
+            ResponseId = responseId,
+            PaddingByte = _options.PaddingByte ?? Obd2CanIds.PaddingByte,
+        };
+        var transport = new IsoTpTransport(channel, options, _time);
+        return await ExchangeAsync(transport, request, timeout, ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -161,6 +185,7 @@ public sealed class IsoTpVciAdapter : IVciAdapter, IEcuDiscoveryAdapter
             .ConfigureAwait(false);
         IReadOnlyList<DiscoveredEcu>? ecus = found.Value?
             .Select(a => EcuDiscoveryMapping.FromCanAddress(a.RequestId, a.ResponseId, _simulated))
+            .Select(e => e with { IsReadable = CanAddress(e.EcuId) })
             .ToArray();
         return Result(found.Status, ecus, found.Message, found.ErrorCode);
     }
@@ -182,6 +207,18 @@ public sealed class IsoTpVciAdapter : IVciAdapter, IEcuDiscoveryAdapter
                 disposable.Dispose();
                 break;
         }
+    }
+
+    private async Task<OperationResult<byte[]>> ExchangeAsync(
+        IsoTpTransport transport, byte[] request, TimeSpan timeout, CancellationToken ct)
+    {
+        if (request is null)
+        {
+            return Result<byte[]>(OperationStatus.Failed, null, "A request is required.", "InvalidArgument");
+        }
+
+        var exchange = await transport.ExchangeAsync(request, timeout, ct).ConfigureAwait(false);
+        return Result(exchange.Status, exchange.Value, exchange.Message, exchange.ErrorCode);
     }
 
     private async ValueTask CloseAsync()

@@ -1,0 +1,6 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <sys:String x:Key="RepSavePdf">حفظ بصيغة PDF</sys:String>
+    <sys:String x:Key="RepPdfNote">صفحات ملف PDF عبارة عن صور، لذلك لا يمكن تحديد النص الموجود فيه أو البحث فيه. تقرير HTML يحتفظ بنص قابل للتحديد.</sys:String>
+</ResourceDictionary>

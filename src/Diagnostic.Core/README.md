@@ -1,6 +1,6 @@
 # Diagnostic Core (Developer A)
 
-Read-only diagnostic engine. **Only simulated data has been exercised. No real VCI or vehicle is supported yet.**
+Diagnostic engine. **Only simulated data has been exercised. No real VCI or vehicle is supported yet.** Everything is read-only except Clear DTC (`DtcClearer`), which needs an explicit confirmation.
 
 ## Run
 
@@ -28,7 +28,7 @@ IDiagnosticService diagnostics = mock;
 - Every simulated result has `IsSimulated = true`, and simulated adapters say `SIMULATED` in `DisplayName`.
 - Check `Status` before `Data`. `PartialSuccess` means `Data` is present but incomplete; see `Message`. Do not show it as a full success: an empty DTC list with `PartialSuccess` does not mean that there are no codes.
 - Freeze frame: `Success` with `Data = null` means no stored frame. To simulate one, set `mock.Adapter.ResponseOverride = SimulatedFreezeFrame.Sample.Respond`.
-- Clear DTC is not implemented and is not in the contract.
+- Clear DTC is not in the shared contract (`IDiagnosticService`). It is available as `DtcClearer` over the same `VciConnectionManager`; see "Clear DTC" below.
 
 ## Trouble code descriptions (optional)
 
@@ -50,16 +50,41 @@ IDiagnosticService described = new DtcDescribingDiagnosticService(diagnostics, J
 | Function | Level | Notes |
 | --- | --- | --- |
 | Discovery, connect, disconnect | Simulated | One connection and one session at a time |
-| OBD-II ECU discovery on 11-bit and 29-bit CAN | Simulated | `IDiagnosticService.DiscoverEcusAsync`, using the identifier size of the adapter's configuration; discovered ids are not yet accepted by reads |
-| VIN (service 09 PID 02) | Simulated | |
+| OBD-II ECU discovery on 11-bit and 29-bit CAN | Simulated | `IDiagnosticService.DiscoverEcusAsync`, using the identifier size of the adapter's configuration. `DiscoveredEcu.IsReadable` is true when the adapter can address that ECU (the ISO-TP adapter can) |
+| Reads from one discovered ECU | Simulated | Codes, live data, freeze frame and ECU information accept the id of a readable discovered ECU (for example `can:7E9` or `can:18DAF110`) next to the generic id `obd2`. Only the standard OBD-II ranges are addressable: 7E8 to 7EF (11 bit) and 18DAF1xx (29 bit). An id of the other identifier size is `UnknownEcu` |
+| Multi-ECU scan (`FullScanAsync`) | Simulated | Reads the trouble codes of every discovered ECU one after the other. A silent ECU is `NoResponse`, one that rejects the requests is `Unsupported` or `Error`; neither stops the scan. Overall `PartialSuccess` when at least one ECU was read and another was not. Without discovery support, or when no ECU answers, the generic ECU `obd2` is scanned |
+| ECU identification (`EcuIdentifier`) | Simulated | Discovery plus `ReadEcuInfoAsync` for each readable ECU, one status per ECU. No vehicle unit (engine, transmission, ...) is guessed from an address; only values the ECU sent are reported |
+| VIN (service 09 PID 02) | Simulated | `ReadVehicleIdentityAsync` reads through the generic ECU id only |
+| VIN from one ECU (`EcuVinReader`) | Simulated, 11-bit and 29-bit, several ECUs | `ReadAsync(ecuId, ct)` for `obd2` or a readable discovered ECU, including a multi-frame ISO-TP answer. An ECU without the VIN answers negatively, which is never success. The VIN is never copied into a message. Not part of `IDiagnosticService`. Printed per ECU by the console scanner |
 | Stored and pending DTCs (services 03, 07) | Simulated | Descriptions only through `DtcDescribingDiagnosticService` |
+| Permanent DTCs (service 0A) | Simulated, **layout unverified** | `PermanentDtcReader.ReadAsync(ecuId, ct)` for `obd2` or a readable discovered ECU. The `4A` layout is assumed to equal the `43` layout and was checked against no standard and no real ECU (see `../Diagnostic.Protocols/Obd2/SOURCES.md`). **Not shown by the console scanner or any UI**; do not present the result as reliable. An ECU without the service is `Unsupported`, never an empty list. Read-only; permanent codes cannot be cleared here |
+| Clear DTC (service 04) | Scripted responses only | `DtcClearer.ClearAsync(confirmed, ct)`; nothing is sent unless `confirmed` is true; the simulated adapters do not implement it (they answer service-not-supported); response `44` follows only from the general request-plus-0x40 rule, no source gave the full response; see SOURCES.md |
 | Live data (service 01) | Simulated | PIDs listed in `Obd2PidCatalog`, only when the ECU reports support |
 | Freeze frame (service 02) | Simulated | Frame 0 only, same PID catalog |
 | UDS 0x22 and 0x19/02 | Simulated | Raw reads through `UdsReader`; `ReadEcuInfoAsync` uses 0x22 |
 | ECU information (UDS 0x22, service 09 PIDs 04 and 0A) | Simulated | `ReadEcuInfoAsync`; one status per field |
 | CAN / ISO-TP | Simulated | `IsoTpVciAdapter` over `ICanChannel` |
-| Response pending (0x78) | Simulated | CAN / ISO-TP path only; the final response must arrive within `DiagnosticOptions.RequestTimeout` |
+| Response pending (0x78) | Simulated | CAN / ISO-TP path only; the final response must arrive within `DiagnosticOptions.RequestTimeout` plus the bounded pending wait |
 | Check engine light and readiness monitors (service 01 PID 01) | Simulated | Through `MonitorStatusReader`; not part of `IDiagnosticService` |
+
+## ECU addressing
+
+- The adapter implements `IEcuAddressingAdapter` (`Adapters.Abstractions`): `CanAddress(ecuId)` and `SendToEcuAsync(ecuId, request, timeout, ct)`. Requests to one ECU use that ECU's physical request identifier and listen to its response identifier; padding and timeouts stay as configured.
+- All requests, to the generic ECU or to a discovered one, go through `VciConnectionManager`, which allows one exchange at a time. Reads of several ECUs are therefore sequential, never overlapping.
+- The supported-PID list is cached per ECU id, so two ECUs with different support are never mixed up.
+- Not verified: that real ECUs answer on the physical identifiers derived this way, and that the discovery window is long enough on a real bus.
+
+## Clear DTC
+
+```csharp
+var cleared = await new DtcClearer(connection).ClearAsync(confirmed: userConfirmed, cancellationToken);
+```
+
+- It sends OBD-II service `04`, which clears stored trouble codes and turns the check engine light off. It may also reset other stored values (freeze frame, readiness monitors); this was not verified.
+- The UI must ask the user first and pass the answer as `confirmed`. With `false` nothing is sent and the result is `Failed` with `ErrorCode = ConfirmationRequired`.
+- `Success` with `Data = true` only means that the ECU answered `44`. Read the codes again to see what was cleared; some codes are set again immediately.
+- A negative response is never a success. The simulated adapters answer service-not-supported, so the UI shows `Unsupported` there, not a fake clear.
+- Whether the ignition must be on and the engine off was not verified, so the layer does not check it.
 
 ## ECU information
 
@@ -93,15 +118,27 @@ var status = await new MonitorStatusReader(mock.Connection).ReadAsync(cancellati
 - `IsComplete` is null for a monitor that is not available. Complete does not mean that a test passed.
 - `MonitorStatusReader` is an addition outside the shared contracts.
 
+## Permanent DTCs and VIN of one ECU
+
+```csharp
+var permanent = await new PermanentDtcReader(connection).ReadAsync(ecuId, cancellationToken); // ecuId: "obd2" or "can:7E9"; layout UNVERIFIED
+var vin = await new EcuVinReader(connection).ReadAsync(ecuId, cancellationToken);
+```
+
+- Both accept `obd2` or the id of a readable discovered ECU; any other id is `Unsupported` with `ErrorCode = UnknownEcu` and nothing is sent.
+- Many vehicles do not offer service 0A, and not every ECU holds the VIN. A negative response is never success and the original bytes stay in `Message` (except for the VIN, which is never echoed).
+- The permanent-code read stays out of the console scanner and the UI until the `4A` layout is verified.
+- Both classes are additions outside the shared contracts.
+
 ## Not supported
 
-Real VCI hardware, ECU addressing for reads, automatic 11/29-bit detection, non-CAN protocols' multi-message responses, permanent DTCs, extending the timeout after response pending, UDS sessions and security access, Clear DTC, active tests, coding, programming.
+Real VCI hardware, automatic 11/29-bit detection, non-CAN protocols' multi-message responses, UDS sessions and security access, UDS Clear Diagnostic Information (0x14), active tests, coding, programming. Addressing a CAN ECU outside the standard OBD-II identifier ranges is not implemented either.
 
 ## Temporary decisions (pending contract approval, PR #1)
 
 - A negative ECU response is never a success: `ErrorCode = NegativeResponse`, `Message` holds the raw bytes.
 - The generic ECU id is `obd2`.
 - An empty live-data parameter list means all supported parameters.
-- `VciConnectionManager`, `ManagedVciAdapter`, `EndSessionAsync`, `GetSupportedParametersAsync`, `UdsReader`, `ICanChannel`, `IDtcDefinitionSource` and `DtcDescribingDiagnosticService` are additions outside the shared contracts.
+- `VciConnectionManager`, `ManagedVciAdapter`, `EndSessionAsync`, `GetSupportedParametersAsync`, `UdsReader`, `DtcClearer`, `ICanChannel`, `IDtcDefinitionSource`, `DtcDescribingDiagnosticService`, `IEcuAddressingAdapter`, `EcuIdentifier`, `PermanentDtcReader` and `EcuVinReader` are additions outside the shared contracts.
 
-Definition sources and licences: [`../Diagnostic.Protocols/SOURCES.md`](../Diagnostic.Protocols/SOURCES.md).
+Definition sources and licences: [`../Diagnostic.Protocols/SOURCES.md`](../Diagnostic.Protocols/SOURCES.md) and, for service 0A, [`../Diagnostic.Protocols/Obd2/SOURCES.md`](../Diagnostic.Protocols/Obd2/SOURCES.md).

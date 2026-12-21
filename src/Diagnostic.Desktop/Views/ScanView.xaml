@@ -40,9 +40,27 @@
                 </TextBlock.Text>
             </TextBlock>
             <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,0,0,12" TextWrapping="Wrap" Text="{Binding StatusDetail}" />
+
+            <StackPanel Visibility="{Binding HasRows, Converter={StaticResource BoolToVis}}" Margin="0,0,0,12">
+                <TextBlock Style="{StaticResource Text.Secondary}" TextWrapping="Wrap"
+                           Text="{Binding [ScanSelectHint], Source={x:Static services:LocalizationService.Instance}}" />
+                <TextBlock Margin="0,4,0,0" TextWrapping="Wrap">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Secondary}">
+                            <Setter Property="Text" Value="{Binding [ScanNoSelection], Source={x:Static services:LocalizationService.Instance}}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasSelectedEcu}" Value="True">
+                                    <Setter Property="Text" Value="{Binding SelectedEcuText}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
         </StackPanel>
 
-        <DataGrid Style="{StaticResource Data.Grid}" ItemsSource="{Binding Rows}">
+        <DataGrid Style="{StaticResource Data.Grid}" ItemsSource="{Binding Rows}"
+                  SelectionMode="Single" SelectedItem="{Binding SelectedRow, Mode=TwoWay}">
             <DataGrid.Columns>
                 <DataGridTextColumn Binding="{Binding EcuId}" Width="90"
                                     Header="{Binding [ScanEcu], Source={x:Static services:LocalizationService.Instance}}" />
