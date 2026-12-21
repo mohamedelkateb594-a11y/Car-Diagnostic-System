@@ -40,6 +40,14 @@ public sealed class UdsReader
     public Task<OperationResult<UdsSessionInfo>> StartDefaultSessionAsync(CancellationToken ct) =>
         ExchangeAsync(UdsSessionControl.StartDefaultSession(), UdsSessionControl.ParseDefaultSessionResponse, ct);
 
+    /// <summary>
+    /// Sends TesterPresent (3E 00) and expects 7E 00. It goes through the same serialized connection as every
+    /// other request, so it never overlaps another exchange. Success means the ECU answered; it says nothing
+    /// about which diagnostic session is active.
+    /// </summary>
+    public Task<OperationResult<bool>> TesterPresentAsync(CancellationToken ct) =>
+        ExchangeAsync(UdsRequest.TesterPresent(), UdsParser.ParseTesterPresent, ct);
+
     private async Task<OperationResult<T>> ExchangeAsync<T>(
         byte[] request, Func<byte[], ParseResult<T>> parse, CancellationToken ct)
     {
