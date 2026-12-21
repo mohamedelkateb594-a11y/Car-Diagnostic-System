@@ -7,4 +7,5 @@
     <sys:String x:Key="LiveExportSaved">CSV saved:</sys:String>
     <sys:String x:Key="LiveExportCancelled">Export cancelled.</sys:String>
     <sys:String x:Key="LiveExportFailed">The CSV could not be saved:</sys:String>
+    <sys:String x:Key="RepExportDtcCsv">Export trouble codes (CSV)</sys:String>
 </ResourceDictionary>

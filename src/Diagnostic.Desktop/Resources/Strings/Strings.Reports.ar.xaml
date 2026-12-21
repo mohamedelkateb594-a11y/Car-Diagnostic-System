@@ -7,4 +7,5 @@
     <sys:String x:Key="LiveExportSaved">تم حفظ ملف CSV:</sys:String>
     <sys:String x:Key="LiveExportCancelled">تم إلغاء التصدير.</sys:String>
     <sys:String x:Key="LiveExportFailed">تعذّر حفظ ملف CSV:</sys:String>
+    <sys:String x:Key="RepExportDtcCsv">تصدير أعطال المركبة (CSV)</sys:String>
 </ResourceDictionary>
