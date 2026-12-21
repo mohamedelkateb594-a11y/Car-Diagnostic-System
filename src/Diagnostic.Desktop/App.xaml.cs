@@ -3,6 +3,7 @@ using Diagnostic.Desktop.Composition;
 using Diagnostic.Desktop.Services;
 using Diagnostic.Desktop.ViewModels;
 using Diagnostic.Desktop.Views;
+using Diagnostic.Presentation.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -33,8 +34,11 @@ public partial class App : Application
         };
 
         // Theme and language first: the main view model and the window read them when they are created.
-        services.GetRequiredService<ThemeService>().Apply(ThemeService.DetectSystemTheme());
-        services.GetRequiredService<LocalizationService>().Apply(LocalizationService.DetectSystemLanguage());
+        // The user's last choice wins; without one the system setting is used. Later changes are saved.
+        new SettingsCoordinator(
+            new JsonSettingsStore(JsonSettingsStore.DefaultPath),
+            services.GetRequiredService<ThemeService>(),
+            services.GetRequiredService<LocalizationService>()).Start();
 
         // Vehicle definition data is loaded here, once, at start. A failure does not stop the app: the ECU
         // information screen reports it and shows nothing in its place.
