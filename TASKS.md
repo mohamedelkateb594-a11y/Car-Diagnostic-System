@@ -25,13 +25,14 @@ Statuses: `Todo`, `In Progress`, `Blocked`, `Review`, `Done`. Update status only
 - [ ] B-105 Add schema and import tests.
 
 ### Developer C
-- [ ] C-101 Create WPF MVVM shell and navigation.
-- [ ] C-102 Build adapter selection/connection screen using Mock.
-- [ ] C-103 Build vehicle identity screen.
-- [ ] C-104 Build scan results and DTC screens using mock services.
-- [ ] C-105 Build Live Data screen and basic chart.
-- [ ] C-106 Add Arabic/English resource files and RTL test.
-- [ ] C-107 Add simulated PDF/report output.
+Evidence for every line below is in [docs/progress/DEVELOPER-C-PROGRESS.md](docs/progress/DEVELOPER-C-PROGRESS.md). "Done" here means: merged by PR, and the GitHub Actions `build` and `build-and-test` checks were green on the PR. Manual verification on a Windows machine is **not** done yet and is listed there.
+- [x] C-101 Create WPF MVVM shell and navigation. Done: PR #10; `MainViewModelTests`, `NavigationServiceTests`.
+- [x] C-102 Build adapter selection/connection screen using Mock. Done: PR #10; `ConnectionViewModelTests`; VCI status screen with the real layer: A's PR #50.
+- [x] C-103 Build vehicle identity screen. Done: PR #10 (`VehicleViewModel`); vehicle selection and reference vehicle: PRs #47, #48.
+- [x] C-104 Build scan results and DTC screens using mock services. Done: PR #10; DTC definitions #37, classification #39, freeze frame #42/#43, Clear DTC UI #45, multi-ECU #52; tests `ScreenViewModelTests`, `DtcClearTests`, `DtcFreezeFrameTests`, `MultiEcuSelectionTests`.
+- [x] C-105 Build Live Data screen and basic chart. Done: PR #10 (`LiveDataViewModel`, sparkline); CSV export PR #64; `LiveDataViewModelTests`, `LiveDataCsvBuilderTests`, `LiveDataExportTests`.
+- [x] C-106 Add Arabic/English resource files and RTL test. Done: PR #10, ECU Information in PR #26; RTL test `LocalizationServiceTests.Use_Arabic_SetsRightToLeftAndReturnsLoadedString`; Arabic/RTL PDF test `WpfReportPdfRendererTests`; saved language/theme PR #63.
+- [x] C-107 Add simulated PDF/report output. Done: HTML report (PR #10), PDF report PR #61, trouble-code CSV PR #65. A simulated session is marked in every output. The PDF pages are images (text not selectable).
 
 ## Phase 2 — First real hardware integration
 - [ ] HW-201 Record exact VCI make/model/firmware and available SDK/driver.
