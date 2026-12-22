@@ -37,6 +37,36 @@ public class CliTests
     }
 
     [Fact]
+    public async Task Optional_reads_are_printed_per_ecu()
+    {
+        var (code, text) = await RunAsync(
+            ["--simulate", "--info", "--freeze", "--monitors", "--uds-dtcs", "--did", "F187"]);
+
+        Assert.Equal(0, code);
+        Assert.Contains("PartNumber: SIM-PART-001", text, StringComparison.Ordinal);
+        Assert.Contains("Freeze frame for P0133:", text, StringComparison.Ordinal);
+        Assert.Contains("Check engine light: on", text, StringComparison.Ordinal);
+        Assert.Contains("P0133-00 status 08", text, StringComparison.Ordinal);
+        Assert.Contains("DID F187 (hex): 53494D2D504152542D303031", text, StringComparison.Ordinal);
+
+        // The second ECU rejects UDS: that is reported, never shown as an empty list.
+        Assert.Contains("UDS trouble codes not read:", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("UDS trouble codes: 0", text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("--simulate --did")]
+    [InlineData("--simulate --did F1")]
+    [InlineData("--simulate --did ZZZZ")]
+    public async Task A_bad_identifier_gives_the_usage(string line)
+    {
+        var (code, text) = await RunAsync(line.Split(' '));
+
+        Assert.Equal(1, code);
+        Assert.Contains("Usage:", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Devices_lists_the_simulated_mock_devices()
     {
         var (code, text) = await RunAsync(["--devices"]);

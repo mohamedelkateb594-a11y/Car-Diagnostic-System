@@ -118,6 +118,14 @@ var status = await new MonitorStatusReader(mock.Connection).ReadAsync(cancellati
 - `IsComplete` is null for a monitor that is not available. Complete does not mean that a test passed.
 - `MonitorStatusReader` is an addition outside the shared contracts.
 
+## Console scanner
+
+```
+dotnet run --project tools/Diagnostic.Cli -- --simulate --info --freeze --monitors --uds-dtcs --did F187
+```
+
+Each optional read runs for every ECU that answered. It uses `ReadEcuInfoAsync`, `ReadFreezeFrameAsync`, `MonitorStatusReader` and `UdsEcuReader` (read-only UDS for one ECU). That real ECUs answer UDS on the OBD-II request identifiers is not verified. All values from `--simulate` are made up.
+
 ## Permanent DTCs and VIN of one ECU
 
 ```csharp
