@@ -30,6 +30,10 @@ public class MultiEcuPermanentDtcAndVinTests
     {
         [0x09, 0x02] => VinAnswer,
         [0x0A] => [0x4A, 0x01, 0x01, 0x33],
+        [0x22, 0xF1, 0x87] => [0x62, 0xF1, 0x87, .. "ENGINE-PART"u8],
+        [0x19, 0x01, _] => [0x59, 0x01, 0xFF, 0x01, 0x00, 0x01],
+        [0x19, 0x02, _] => [0x59, 0x02, 0xFF, 0x01, 0x33, 0x00, 0x08],
+        [0x3E, 0x00] => [0x7E, 0x00],
         _ => [0x7F, request[0], 0x11],
     };
 
@@ -38,6 +42,9 @@ public class MultiEcuPermanentDtcAndVinTests
     {
         [0x09, 0x02] => [0x7F, 0x09, 0x12],
         [0x0A] => [0x4A, 0x00],
+        [0x22, ..] => [0x7F, 0x22, 0x31],
+        [0x19, ..] => [0x7F, 0x19, 0x11],
+        [0x3E, ..] => [0x7F, 0x3E, 0x11],
         _ => [0x7F, request[0], 0x11],
     };
 
@@ -136,6 +143,99 @@ public class MultiEcuPermanentDtcAndVinTests
         Assert.Equal(new[] { "P0133" }, permanentA.Data);
         Assert.Null(vinB.Data);
         Assert.Equal(OperationStatus.Unsupported, vinB.Status);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Uds_data_by_identifier_is_routed_to_the_selected_ecu(bool extended)
+    {
+        var (a, b, c) = Ids(extended);
+        await using var manager = await ConnectedAsync(extended);
+        var reader = new UdsEcuReader(manager);
+
+        var first = await reader.ReadDataByIdentifierAsync(a, 0xF187, None);
+        var second = await reader.ReadDataByIdentifierAsync(b, 0xF187, None);
+        var third = await reader.ReadDataByIdentifierAsync(c, 0xF187, None);
+
+        Assert.Equal(OperationStatus.Success, first.Status);
+        Assert.Equal("ENGINE-PART", Encoding.ASCII.GetString(first.Data!));
+
+        // NRC 0x31 is RequestOutOfRange. ServiceResponse intentionally maps it to Failed,
+        // not Unsupported; preserve the negative-response details and never expose data.
+        Assert.Equal(OperationStatus.Failed, second.Status);
+        Assert.Equal("NegativeResponse", second.ErrorCode);
+        Assert.Equal("7F 22 31", second.Message);
+        Assert.Null(second.Data);
+
+        Assert.Equal(OperationStatus.Timeout, third.Status);
+        Assert.Null(third.Data);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Uds_dtc_count_and_records_are_routed_to_the_selected_ecu(bool extended)
+    {
+        var (a, b, c) = Ids(extended);
+        await using var manager = await ConnectedAsync(extended);
+        var reader = new UdsEcuReader(manager);
+
+        var count = await reader.CountDtcsByStatusMaskAsync(a, 0x08, None);
+        var records = await reader.ReadDtcsByStatusMaskAsync(a, 0x08, None);
+        var rejected = await reader.ReadDtcsByStatusMaskAsync(b, 0x08, None);
+        var silent = await reader.ReadDtcsByStatusMaskAsync(c, 0x08, None);
+
+        // Only that the answer of the addressed ECU arrived; the count's byte order is unverified (see SOURCES.59-01.md).
+        Assert.Equal(OperationStatus.Success, count.Status);
+        Assert.NotNull(count.Data);
+        Assert.Equal(OperationStatus.Success, records.Status);
+        Assert.Equal("P0133-00", Assert.Single(records.Data!).Code);
+        Assert.Equal(OperationStatus.Unsupported, rejected.Status);
+        Assert.Null(rejected.Data);
+        Assert.Equal(OperationStatus.Timeout, silent.Status);
+        Assert.Null(silent.Data);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Tester_present_is_routed_to_the_selected_ecu(bool extended)
+    {
+        var (a, b, c) = Ids(extended);
+        await using var manager = await ConnectedAsync(extended);
+        var reader = new UdsEcuReader(manager);
+
+        var first = await reader.TesterPresentAsync(a, None);
+        var second = await reader.TesterPresentAsync(b, None);
+        var third = await reader.TesterPresentAsync(c, None);
+
+        Assert.Equal(OperationStatus.Success, first.Status);
+        Assert.True(first.Data);
+        Assert.Equal(OperationStatus.Unsupported, second.Status);
+        Assert.False(second.Data);
+        Assert.Equal(OperationStatus.Timeout, third.Status);
+        Assert.False(third.Data);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Concurrent_uds_reads_keep_each_ecus_response_isolated(bool extended)
+    {
+        var (a, b, _) = Ids(extended);
+        await using var manager = await ConnectedAsync(extended);
+        var reader = new UdsEcuReader(manager);
+
+        var didTask = reader.ReadDataByIdentifierAsync(a, 0xF187, None);
+        var dtcTask = reader.ReadDtcsByStatusMaskAsync(b, 0x08, None);
+        var did = await didTask;
+        var dtcs = await dtcTask;
+
+        Assert.Equal(OperationStatus.Success, did.Status);
+        Assert.Equal("ENGINE-PART", Encoding.ASCII.GetString(did.Data!));
+        Assert.Equal(OperationStatus.Unsupported, dtcs.Status);
+        Assert.Null(dtcs.Data);
     }
 
     [Theory]

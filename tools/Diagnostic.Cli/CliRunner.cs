@@ -16,7 +16,11 @@ namespace Diagnostic.Cli;
 public static class CliRunner
 {
     private const string Usage =
-        "Usage: --devices | --simulate | --port <name> [--bitrate 500|250] | --device <id>   add --watch for repeated live data";
+        "Usage: --devices | --simulate | --port <name> [--bitrate 500|250] | --device <id>\n"
+        + "Optional reads per ECU: --info --freeze --monitors --uds-dtcs --did <4 hex digits> ; --watch repeats live data";
+
+    // UDS DTC status bits: pending (0x04) or confirmed (0x08).
+    private const byte UdsStatusMask = 0x0C;
 
     private static readonly TimeSpan DetectWindow = TimeSpan.FromSeconds(1);
 
@@ -32,7 +36,9 @@ public static class CliRunner
         var device = ValueOf(args, "--device");
         var rate = ValueOf(args, "--bitrate") ?? "500";
         var selectors = (simulate ? 1 : 0) + (port is not null ? 1 : 0) + (device is not null ? 1 : 0);
-        if (rate is not ("500" or "250") || (listDevices ? selectors != 0 : selectors != 1))
+        if (rate is not ("500" or "250")
+            || (listDevices ? selectors != 0 : selectors != 1)
+            || !TryReadOptions(args, out var reads))
         {
             output.WriteLine(Usage);
             return 1;
@@ -79,7 +85,7 @@ public static class CliRunner
             }
 
             await using var manager = new VciConnectionManager(new AutoCanVciAdapter(providers, DetectWindow));
-            return await ScanAsync(manager, adapterId, args.Contains("--watch"), output, ct);
+            return await ScanAsync(manager, adapterId, args.Contains("--watch"), reads, output, ct);
         }
         catch (OperationCanceledException)
         {
@@ -97,9 +103,20 @@ public static class CliRunner
     /// scan succeeds, fails, stops early or is cancelled (cancellation reaches the caller as an exception).
     /// Returns 0 on success and 2 when the vehicle could not be read.
     /// </summary>
+    public static Task<int> ScanAsync(
+        VciConnectionManager manager, string adapterId, bool watch, TextWriter output, CancellationToken ct) =>
+        ScanAsync(manager, adapterId, watch, new CliReads(), output, ct);
+
+    /// <summary>The same scan with the optional reads of <paramref name="reads"/>.</summary>
     public static async Task<int> ScanAsync(
-        VciConnectionManager manager, string adapterId, bool watch, TextWriter output, CancellationToken ct)
+        VciConnectionManager manager,
+        string adapterId,
+        bool watch,
+        CliReads reads,
+        TextWriter output,
+        CancellationToken ct)
     {
+        ArgumentNullException.ThrowIfNull(reads);
         ArgumentNullException.ThrowIfNull(manager);
         ArgumentNullException.ThrowIfNull(output);
 
@@ -116,7 +133,8 @@ public static class CliRunner
         OperationResult<bool> closeResult;
         try
         {
-            scanExitCode = await ScanConnectedAsync(service, manager, id, session.Data.IsSimulated, watch, output, ct);
+            scanExitCode = await ScanConnectedAsync(
+                service, manager, id, session.Data.IsSimulated, watch, reads, output, ct);
         }
         finally
         {
@@ -138,6 +156,7 @@ public static class CliRunner
         Guid id,
         bool simulated,
         bool watch,
+        CliReads reads,
         TextWriter output,
         CancellationToken ct)
     {
@@ -178,6 +197,8 @@ public static class CliRunner
             {
                 answered.Add(ecu.EcuId);
             }
+
+            await PrintOptionalReadsAsync(service, manager, id, ecu.EcuId, reads, output, ct);
         }
 
         while (watch && answered.Count > 0 && !ct.IsCancellationRequested)
@@ -241,6 +262,129 @@ public static class CliRunner
         }
 
         return true;
+    }
+
+    private static bool TryReadOptions(string[] args, out CliReads reads)
+    {
+        ushort? identifier = null;
+        if (args.Contains("--did"))
+        {
+            var text = ValueOf(args, "--did");
+            if (text is not { Length: 4 }
+                || !ushort.TryParse(text, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var parsed))
+            {
+                reads = new CliReads();
+                return false;
+            }
+
+            identifier = parsed;
+        }
+
+        reads = new CliReads(
+            args.Contains("--info"),
+            args.Contains("--freeze"),
+            args.Contains("--monitors"),
+            args.Contains("--uds-dtcs"),
+            identifier);
+        return true;
+    }
+
+    // A read that fails is printed with its status; it never stops the scan and never becomes a value.
+    private static async Task PrintOptionalReadsAsync(
+        DiagnosticService service,
+        VciConnectionManager manager,
+        Guid session,
+        string ecu,
+        CliReads reads,
+        TextWriter output,
+        CancellationToken ct)
+    {
+        if (reads.Info)
+        {
+            var info = await service.ReadEcuInfoAsync(session, ecu, ct);
+            if (info.Data is null)
+            {
+                output.WriteLine($"  ECU information not read: {info.Status}. {info.Message}");
+            }
+            else
+            {
+                foreach (var entry in info.Data.Entries)
+                {
+                    output.WriteLine($"  {entry.Field}: {entry.Value ?? $"not read ({entry.Status})"}");
+                }
+            }
+        }
+
+        if (reads.FreezeFrame)
+        {
+            var frame = await service.ReadFreezeFrameAsync(session, ecu, null, ct);
+            if (frame.Data is null)
+            {
+                output.WriteLine(frame.Status == OperationStatus.Success
+                    ? "  Freeze frame: none stored"
+                    : $"  Freeze frame not read: {frame.Status}. {frame.Message}");
+            }
+            else
+            {
+                var partial = frame.Status == OperationStatus.Success ? string.Empty : " (incomplete)";
+                output.WriteLine($"  Freeze frame for {frame.Data.DtcCode}{partial}:");
+                foreach (var point in frame.Data.Values)
+                {
+                    var value = point.Value.ToString("0.##", CultureInfo.InvariantCulture);
+                    output.WriteLine($"    {point.Name}: {value} {point.Unit}");
+                }
+            }
+        }
+
+        if (reads.Monitors)
+        {
+            var monitors = await new MonitorStatusReader(manager).ReadAsync(ecu, ct);
+            if (monitors.Data is null)
+            {
+                output.WriteLine($"  Monitor status not read: {monitors.Status}. {monitors.Message}");
+            }
+            else
+            {
+                output.WriteLine($"  Check engine light: {(monitors.Data.IsMilOn ? "on" : "off")}");
+                foreach (var monitor in monitors.Data.Monitors.Where(m => m.IsAvailable))
+                {
+                    var state = monitor.IsComplete == true ? "complete" : "not complete";
+                    output.WriteLine($"    {monitor.Name}: {state}");
+                }
+            }
+        }
+
+        if (!reads.UdsDtcs && reads.Identifier is null)
+        {
+            return;
+        }
+
+        // Not verified on real hardware that ECUs answer UDS on these identifiers (see UdsEcuReader).
+        var uds = new UdsEcuReader(manager);
+        if (reads.UdsDtcs)
+        {
+            var dtcs = await uds.ReadDtcsByStatusMaskAsync(ecu, UdsStatusMask, ct);
+            if (dtcs.Data is null)
+            {
+                output.WriteLine($"  UDS trouble codes not read: {dtcs.Status}. {dtcs.Message}");
+            }
+            else
+            {
+                output.WriteLine($"  UDS trouble codes: {dtcs.Data.Count}");
+                foreach (var dtc in dtcs.Data)
+                {
+                    output.WriteLine($"    {dtc.Code} status {dtc.StatusByte:X2}");
+                }
+            }
+        }
+
+        if (reads.Identifier is { } identifier)
+        {
+            var data = await uds.ReadDataByIdentifierAsync(ecu, identifier, ct);
+            output.WriteLine(data.Data is null
+                ? $"  DID {identifier:X4} not read: {data.Status}. {data.Message}"
+                : $"  DID {identifier:X4} (hex): {Convert.ToHexString(data.Data)}");
+        }
     }
 
     private static string? ValueOf(string[] args, string name)
