@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Globalization;
 using Contracts;
 using Diagnostic.Presentation.Mvvm;
@@ -13,8 +14,12 @@ public sealed record VehicleMatchRow(string Text, string SourceName, string Veri
 /// <summary>One trouble code DEFINITION. It is reference data, not a code read from a vehicle.</summary>
 public sealed record DtcDefinitionRow(string Code, string Description, string SourceId);
 
+/// <summary>One possible variant for a VIN. It is not the identified vehicle until the user confirms it.</summary>
+public sealed record VinCandidateRow(
+    string Text, string YearsText, string EngineText, string VerificationKey, VehicleVariantInfo Variant);
+
 /// <summary>
-/// Vehicle selection from the definition data (make, model, year, engine), the VIN field and the trouble code
+/// Vehicle selection from the definition data (make, model, year, engine), the VIN search and the trouble code
 /// search box, all through <see cref="VehicleSelectionService"/>. Nothing here talks to a vehicle. A missing value is
 /// shown as a dash, a failure is shown with its code, and nothing is substituted for data that is not there.
 /// </summary>
@@ -26,6 +31,8 @@ public sealed class VehicleSelectionViewModel : OperationScreenViewModel
     private readonly VehicleSelectionService _selection;
     private readonly VehicleDataService _data;
     private readonly VehicleDataLoadStatus _loadStatus;
+    private readonly AppSession? _session;
+    private readonly Func<string?, CancellationToken, Task<OperationResult<VinVehicleSearch>>> _searchByVin;
     private readonly Dictionary<string, string> _sourceNames = new();
 
     private Task _pending = Task.CompletedTask;
@@ -49,17 +56,29 @@ public sealed class VehicleSelectionViewModel : OperationScreenViewModel
     private string? _vinManufacturerKey;
     private string? _vinManufacturerText;
 
+    private CancellationTokenSource? _vinSearch;
+    private bool _isVinSearching;
+    private string? _vinSearchStateKey;
+    private string? _vinSearchDetail;
+    private bool _vinHasMultipleYears;
+    private VinCandidateRow? _selectedVinCandidate;
+    private VinCandidateRow? _confirmedVin;
+
     private string? _dtcQuery;
     private string? _dtcStateKey;
     private string? _dtcStateDetail;
 
+    /// <param name="session">Receives the variant the user confirms, as the reference vehicle.</param>
+    /// <param name="vinSearch">Null = <see cref="VehicleSelectionService.SearchByVinAsync"/>. Tests replace it.</param>
     public VehicleSelectionViewModel(
         VehicleSelectionService selection,
         VehicleDataService data,
         VehicleDataLoadStatus loadStatus,
         UpdateTrustStatus trust,
         VinTableStatus vinTable,
-        ILogger<VehicleSelectionViewModel>? logger = null)
+        ILogger<VehicleSelectionViewModel>? logger = null,
+        AppSession? session = null,
+        Func<string?, CancellationToken, Task<OperationResult<VinVehicleSearch>>>? vinSearch = null)
         : base(logger)
     {
         _selection = selection ?? throw new ArgumentNullException(nameof(selection));
@@ -67,17 +86,33 @@ public sealed class VehicleSelectionViewModel : OperationScreenViewModel
         _loadStatus = loadStatus ?? throw new ArgumentNullException(nameof(loadStatus));
         Trust = trust ?? throw new ArgumentNullException(nameof(trust));
         VinTable = vinTable ?? throw new ArgumentNullException(nameof(vinTable));
+        _session = session;
+        _searchByVin = vinSearch ?? ((vin, ct) => selection.SearchByVinAsync(vin, ct));
 
         RefreshCommand = Track(new AsyncRelayCommand(RefreshAsync, () => !IsBusy));
         SearchVehiclesCommand = Track(new AsyncRelayCommand(
             SearchVehiclesAsync, () => !IsBusy && _hasData && !string.IsNullOrWhiteSpace(_selectedMake)));
         DecodeVinCommand = Track(new AsyncRelayCommand(
+            SearchVinAsync, () => !_isVinSearching && !string.IsNullOrWhiteSpace(_vinText)));
+        CancelVinSearchCommand = Track(new AsyncRelayCommand(
             () =>
             {
-                DecodeVin();
+                _vinSearch?.Cancel();
                 return Task.CompletedTask;
             },
-            () => !string.IsNullOrWhiteSpace(_vinText)));
+            () => _isVinSearching));
+        ConfirmVinCandidateCommand = Track(new AsyncRelayCommand(
+            () =>
+            {
+                ConfirmVinCandidate();
+                return Task.CompletedTask;
+            },
+            () => _selectedVinCandidate is not null));
+
+        if (_session is not null)
+        {
+            _session.PropertyChanged += OnSessionChanged;
+        }
 
         _pending = RefreshAsync();
     }
@@ -94,6 +129,14 @@ public sealed class VehicleSelectionViewModel : OperationScreenViewModel
         "DefState_Unavailable", "OpStatus_Failed",
     };
 
+    /// <summary>Keys of the VIN search states; their strings are in Strings.VinSearch.*.xaml.</summary>
+    public static IReadOnlyList<string> VinSearchLocalizationKeys { get; } = new[]
+    {
+        "VinSearch_Running", "VinSearch_Cancelled", "VinSearch_Failed",
+        "VinSearch_UnknownWmi", "VinSearch_NoTable", "VinSearch_NoYear", "VinSearch_NoResult",
+        "VinSearch_ConfirmOne", "VinSearch_ChooseOne",
+    };
+
     public UpdateTrustStatus Trust { get; }
 
     public VinTableStatus VinTable { get; }
@@ -108,6 +151,8 @@ public sealed class VehicleSelectionViewModel : OperationScreenViewModel
 
     public ObservableCollection<VehicleMatchRow> Matches { get; } = new();
 
+    public ObservableCollection<VinCandidateRow> VinCandidates { get; } = new();
+
     public ObservableCollection<DtcDefinitionRow> DtcResults { get; } = new();
 
     /// <summary>Reloads the data status and the make list, and clears the selection.</summary>
@@ -115,7 +160,12 @@ public sealed class VehicleSelectionViewModel : OperationScreenViewModel
 
     public AsyncRelayCommand SearchVehiclesCommand { get; }
 
+    /// <summary>Checks the VIN, then searches the definitions for candidate variants.</summary>
     public AsyncRelayCommand DecodeVinCommand { get; }
+
+    public AsyncRelayCommand CancelVinSearchCommand { get; }
+
+    public AsyncRelayCommand ConfirmVinCandidateCommand { get; }
 
     /// <summary>Completes when the selection list load started by the last change has finished (used by tests).</summary>
     public Task SettledAsync() => _pending;
@@ -295,6 +345,57 @@ public sealed class VehicleSelectionViewModel : OperationScreenViewModel
         private set => SetProperty(ref _vinManufacturerText, value);
     }
 
+    public bool IsVinSearching
+    {
+        get => _isVinSearching;
+        private set
+        {
+            if (SetProperty(ref _isVinSearching, value))
+            {
+                RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    /// <summary>One of <see cref="VinSearchLocalizationKeys"/> or a "Sel_" error key; null before a search.</summary>
+    public string? VinSearchStateKey
+    {
+        get => _vinSearchStateKey;
+        private set => SetProperty(ref _vinSearchStateKey, value);
+    }
+
+    public string? VinSearchDetail
+    {
+        get => _vinSearchDetail;
+        private set => SetProperty(ref _vinSearchDetail, value);
+    }
+
+    /// <summary>True when the VIN year code allows more than one model year.</summary>
+    public bool VinHasMultipleYears
+    {
+        get => _vinHasMultipleYears;
+        private set => SetProperty(ref _vinHasMultipleYears, value);
+    }
+
+    public bool HasVinCandidates => VinCandidates.Count > 0;
+
+    /// <summary>Never set by the search: only the user selects a candidate.</summary>
+    public VinCandidateRow? SelectedVinCandidate
+    {
+        get => _selectedVinCandidate;
+        set
+        {
+            if (SetProperty(ref _selectedVinCandidate, value))
+            {
+                RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public bool HasConfirmedVin => _confirmedVin is not null;
+
+    public string? ConfirmedVinText => _confirmedVin is { } row ? $"{row.Text} {row.YearsText} {row.EngineText}" : null;
+
     // ---- trouble code search ----
 
     /// <summary>Typing searches at once (code prefix, then description words).</summary>
@@ -341,6 +442,7 @@ public sealed class VehicleSelectionViewModel : OperationScreenViewModel
     private Task RefreshAsync() => RunBusyAsync(async () =>
     {
         UpdateDataStatus();
+        ClearVin();
         SelectedMake = null;
         Makes.Clear();
         if (!HasData)
@@ -497,27 +599,146 @@ public sealed class VehicleSelectionViewModel : OperationScreenViewModel
     }
 
     private static string Describe(VehicleVariantInfo variant)
-    {
-        var years = variant.YearFrom is null
+        => string.Join(
+            ' ',
+            new[] { variant.Make, variant.Model, DescribeYears(variant), variant.Engine ?? string.Empty }
+                .Where(part => part.Length > 0));
+
+    private static string DescribeYears(VehicleVariantInfo variant)
+        => variant.YearFrom is null
             ? string.Empty
             : variant.YearTo is null
                 ? $"{variant.YearFrom}+"
                 : $"{variant.YearFrom}\u2013{variant.YearTo}";
-        return string.Join(
-            ' ',
-            new[] { variant.Make, variant.Model, years, variant.Engine ?? string.Empty }.Where(part => part.Length > 0));
-    }
 
     // ---- VIN ----
 
-    private void DecodeVin()
+    private async Task SearchVinAsync()
+    {
+        var vin = _vinText;
+        if (!DecodeVin())
+        {
+            return;
+        }
+
+        var search = new CancellationTokenSource();
+        _vinSearch = search;
+        var token = search.Token;
+        IsVinSearching = true;
+        VinSearchStateKey = "VinSearch_Running";
+        try
+        {
+            // WaitAsync lets Cancel take effect even when the search itself does not watch the token.
+            var result = await _searchByVin(vin, token).WaitAsync(token);
+            token.ThrowIfCancellationRequested();
+            if (_vinSearch == search)
+            {
+                ShowVinSearch(result);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            if (_vinSearch == search)
+            {
+                VinSearchStateKey = "VinSearch_Cancelled";
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "{Screen}: VIN search failed", nameof(VehicleSelectionViewModel));
+            if (_vinSearch == search)
+            {
+                VinSearchStateKey = "VinSearch_Failed";
+                VinSearchDetail = ex.Message;
+            }
+        }
+        finally
+        {
+            // When the VIN was edited meanwhile, ClearVin already reset the state.
+            if (_vinSearch == search)
+            {
+                _vinSearch = null;
+                IsVinSearching = false;
+            }
+
+            search.Dispose();
+        }
+    }
+
+    private void ShowVinSearch(OperationResult<VinVehicleSearch> result)
+    {
+        if (result.Status != OperationStatus.Success || result.Data is null)
+        {
+            VinSearchStateKey = result.ErrorCode is "DATA_NOT_LOADED" or "INVALID_VIN"
+                ? FailureKey(result)
+                : "VinSearch_Failed";
+            VinSearchDetail = result.Message;
+            return;
+        }
+
+        var lookup = result.Data.Lookup;
+        VinHasMultipleYears = lookup.Vin.ModelYearCandidates.Count > 1;
+        foreach (var variant in result.Data.Candidates
+                     .OrderBy(item => item.Make).ThenBy(item => item.Model).ThenByDescending(item => item.YearFrom))
+        {
+            var years = DescribeYears(variant);
+            VinCandidates.Add(new VinCandidateRow(
+                $"{variant.Make} {variant.Model}",
+                years.Length == 0 ? NoValue : years,
+                string.IsNullOrWhiteSpace(variant.Engine) ? NoValue : variant.Engine,
+                $"DefVerification_{variant.Verification}",
+                variant));
+        }
+
+        OnPropertyChanged(nameof(HasVinCandidates));
+        VinSearchStateKey = VinCandidates.Count switch
+        {
+            1 => "VinSearch_ConfirmOne",
+            > 1 => "VinSearch_ChooseOne",
+            _ when lookup.Manufacturer is null =>
+                lookup.ManufacturerTableLoaded ? "VinSearch_UnknownWmi" : "VinSearch_NoTable",
+            _ when lookup.Vin.ModelYearCandidates.Count == 0 => "VinSearch_NoYear",
+            _ => "VinSearch_NoResult",
+        };
+    }
+
+    private void ConfirmVinCandidate()
+    {
+        if (_selectedVinCandidate is not { } row)
+        {
+            return;
+        }
+
+        _session?.SetReferenceVehicle(row.Variant);
+        SetConfirmedVin(row);
+    }
+
+    private void SetConfirmedVin(VinCandidateRow? row)
+    {
+        _confirmedVin = row;
+        OnPropertyChanged(nameof(HasConfirmedVin));
+        OnPropertyChanged(nameof(ConfirmedVinText));
+    }
+
+    // The reference vehicle can be changed or removed elsewhere; do not keep saying it is the confirmed one.
+    private void OnSessionChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AppSession.ReferenceVehicle)
+            && _confirmedVin is { } row
+            && !Equals(_session?.ReferenceVehicle, row.Variant))
+        {
+            SetConfirmedVin(null);
+        }
+    }
+
+    private bool DecodeVin()
     {
         ClearVin();
         var result = _selection.DecodeVin(_vinText);
         if (result.Status != OperationStatus.Success || result.Data is null)
         {
             VinStateKey = "VinSel_Invalid";
-            return;
+            return false;
         }
 
         var lookup = result.Data;
@@ -538,16 +759,30 @@ public sealed class VehicleSelectionViewModel : OperationScreenViewModel
         }
 
         VinStateKey = "VinSel_Valid";
+        return true;
     }
 
     private void ClearVin()
     {
+        var running = _vinSearch;
+        _vinSearch = null;
+        running?.Cancel();
+        IsVinSearching = false;
+
         VinStateKey = null;
         VinWmi = null;
         VinYearsText = null;
         VinCheckDigitKey = null;
         VinManufacturerKey = null;
         VinManufacturerText = null;
+
+        VinCandidates.Clear();
+        OnPropertyChanged(nameof(HasVinCandidates));
+        SelectedVinCandidate = null;
+        VinSearchStateKey = null;
+        VinSearchDetail = null;
+        VinHasMultipleYears = false;
+        SetConfirmedVin(null);
     }
 
     // ---- trouble code search ----

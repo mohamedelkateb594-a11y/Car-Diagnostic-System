@@ -1,0 +1,18 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <sys:String x:Key="VinSearchButton">بحث برقم الشاسيه</sys:String>
+    <sys:String x:Key="VinSearchCancel">إلغاء البحث</sys:String>
+    <sys:String x:Key="VinSearchConfirm">تأكيد السيارة المختارة</sys:String>
+    <sys:String x:Key="VinSearchConfirmed">أكدت هذه السيارة كسيارة مرجعية، ولم يتم التحقق منها من السيارة المتصلة:</sys:String>
+    <sys:String x:Key="VinSearchMultipleYears">رمز السنة في رقم الشاسيه يحتمل أكثر من سنة موديل. راجع سنة السيارة قبل التأكيد.</sys:String>
+    <sys:String x:Key="VinSearch_Running">جارٍ البحث...</sys:String>
+    <sys:String x:Key="VinSearch_Cancelled">تم إلغاء البحث.</sys:String>
+    <sys:String x:Key="VinSearch_Failed">فشل البحث. حاول مرة أخرى.</sys:String>
+    <sys:String x:Key="VinSearch_UnknownWmi">رمز الشركة المصنّعة (WMI) غير موجود في الجدول. اختر السيارة من القوائم أعلاه.</sys:String>
+    <sys:String x:Key="VinSearch_NoTable">جدول الشركات المصنّعة غير محمّل. اختر السيارة من القوائم أعلاه.</sys:String>
+    <sys:String x:Key="VinSearch_NoYear">لا يمكن قراءة سنة الموديل من رقم الشاسيه. اختر السيارة من القوائم أعلاه.</sys:String>
+    <sys:String x:Key="VinSearch_NoResult">لا توجد سيارة في البيانات تطابق هذه الشركة والسنة.</sys:String>
+    <sys:String x:Key="VinSearch_ConfirmOne">يوجد احتمال واحد. اختره ثم أكّد.</sys:String>
+    <sys:String x:Key="VinSearch_ChooseOne">توجد عدة احتمالات. اختر السيارة الصحيحة ثم أكّد.</sys:String>
+</ResourceDictionary>
