@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Contracts;
 
 namespace VehicleData;
@@ -6,6 +7,11 @@ namespace VehicleData;
 /// <param name="ManufacturerTableLoaded">False when no WMI table was supplied: the UI must not imply the make is unknown or known.</param>
 public sealed record VinLookup(VinInfo Vin, WmiEntry? Manufacturer, bool ManufacturerTableLoaded);
 
+/// <param name="Lookup">The offline VIN check the search was based on.</param>
+/// <param name="Candidates">Possible variants only. Empty when the make cannot be named from the VIN or nothing
+/// matches; the user then selects the vehicle manually. The user must always confirm a candidate.</param>
+public sealed record VinVehicleSearch(VinLookup Lookup, IReadOnlyList<VehicleVariantInfo> Candidates);
+
 /// <summary>
 /// UI-facing queries over the vehicle definitions: make, model, year and engine lists, vehicle search, VIN check and
 /// trouble code search. Every method returns an <see cref="OperationResult{T}"/> and never throws for missing data or
@@ -13,6 +19,9 @@ public sealed record VinLookup(VinInfo Vin, WmiEntry? Manufacturer, bool Manufac
 /// </summary>
 public sealed class VehicleSelectionService
 {
+    // Year and make taken from a VIN are not confirmed, so candidates never rank higher than a make/model match.
+    private const double VinCandidateConfidence = 0.4;
+
     private readonly VehicleDataService _data;
     private readonly WmiRegistry? _wmi;
 
@@ -73,6 +82,40 @@ public sealed class VehicleSelectionService
         return Ok(new VinLookup(info, _wmi?.Lookup(info.Wmi), _wmi is not null));
     }
 
+    /// <summary>
+    /// Candidate variants for a VIN: the make named by the WMI table, limited to the VIN's candidate model years.
+    /// A make matches when it appears as a whole word in the manufacturer name ("Toyota" in
+    /// "TOYOTA MOTOR CORPORATION"). Nothing is guessed when the WMI has no row.
+    /// </summary>
+    public async Task<OperationResult<VinVehicleSearch>> SearchByVinAsync(
+        string? vin, CancellationToken ct, int? latestYear = null)
+    {
+        var decoded = DecodeVin(vin, latestYear);
+        if (decoded.Data is not { } lookup)
+            return Fail<VinVehicleSearch>("INVALID_VIN", "A VIN has 17 characters: digits and letters except I, O and Q.");
+
+        var reader = _data.Reader;
+        if (reader is null)
+            return Fail<VinVehicleSearch>("DATA_NOT_LOADED", "Vehicle data is not loaded.");
+
+        var candidates = new List<VehicleVariantInfo>();
+        if (lookup.Manufacturer is { } manufacturer)
+        {
+            var makes = await reader.GetMakesAsync(ct).ConfigureAwait(false);
+            foreach (var make in makes.Where(m => ContainsWord(manufacturer.Manufacturer, m)))
+            {
+                foreach (var year in lookup.Vin.ModelYearCandidates)
+                {
+                    var found = await reader.SearchAsync(make, null, year, null, ct).ConfigureAwait(false);
+                    candidates.AddRange(found.Select(v => v with { Confidence = VinCandidateConfidence }));
+                }
+            }
+        }
+
+        IReadOnlyList<VehicleVariantInfo> unique = candidates.DistinctBy(v => v.DefinitionId).ToList();
+        return Ok(new VinVehicleSearch(lookup, unique));
+    }
+
     /// <summary>Search-as-you-type over trouble code definitions (code prefix or description text).</summary>
     public OperationResult<IReadOnlyList<DtcRecord>> SearchDtcs(string? query, int limit = 50)
     {
@@ -83,6 +126,12 @@ public sealed class VehicleSelectionService
             return Fail<IReadOnlyList<DtcRecord>>("INVALID_ARGUMENT", "limit must be greater than zero.");
         return Ok(definitions.SearchDtcs(query, limit));
     }
+
+    private static bool ContainsWord(string text, string word) =>
+        Regex.IsMatch(
+            text,
+            @"(?<![\p{L}\p{N}])" + Regex.Escape(word) + @"(?![\p{L}\p{N}])",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private async Task<OperationResult<T>> ReadAsync<T>(Func<IVehicleDefinitionReader, Task<T>> query)
     {
