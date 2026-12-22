@@ -160,9 +160,14 @@ public class MultiEcuPermanentDtcAndVinTests
 
         Assert.Equal(OperationStatus.Success, first.Status);
         Assert.Equal("ENGINE-PART", Encoding.ASCII.GetString(first.Data!));
-        Assert.Equal(OperationStatus.Unsupported, second.Status);
+
+        // NRC 0x31 is RequestOutOfRange. ServiceResponse intentionally maps it to Failed,
+        // not Unsupported; preserve the negative-response details and never expose data.
+        Assert.Equal(OperationStatus.Failed, second.Status);
         Assert.Equal("NegativeResponse", second.ErrorCode);
+        Assert.Equal("7F 22 31", second.Message);
         Assert.Null(second.Data);
+
         Assert.Equal(OperationStatus.Timeout, third.Status);
         Assert.Null(third.Data);
     }
