@@ -61,9 +61,8 @@ IDiagnosticService described = new DtcDescribingDiagnosticService(diagnostics, J
 | Clear DTC (service 04) | Scripted responses only | `DtcClearer.ClearAsync(confirmed, ct)`; nothing is sent unless `confirmed` is true; the simulated adapters do not implement it (they answer service-not-supported); response `44` follows only from the general request-plus-0x40 rule, no source gave the full response; see SOURCES.md |
 | Live data (service 01) | Simulated | PIDs listed in `Obd2PidCatalog`, only when the ECU reports support |
 | Freeze frame (service 02) | Simulated | Frame 0 only, same PID catalog |
-| UDS (services 22, 19 01/02, 3E 00) | Simulated | `UdsReader` targets the generic ECU `obd2`; `UdsEcuReader` targets one readable discovered ECU. Multi-ECU routing is tested on simulated 11-bit and 29-bit CAN buses. The `19 02` record layout remains an assumption (see `../Diagnostic.Protocols/SOURCES.md`). No real ECU has been tested |
+| UDS 0x22 and 0x19/02 | Simulated | Raw reads through `UdsReader`; `ReadEcuInfoAsync` uses 0x22 |
 | ECU information (UDS 0x22, service 09 PIDs 04 and 0A) | Simulated | `ReadEcuInfoAsync`; one status per field |
-| UDS default diagnostic session (10 01) | Simulated | `UdsReader.StartDefaultSessionAsync` targets only the generic ECU `obd2`; returns timing fields as received. It may end another active session, so call only when intended. Not exposed by `UdsEcuReader` |
 | CAN / ISO-TP | Simulated | `IsoTpVciAdapter` over `ICanChannel` |
 | Response pending (0x78) | Simulated | CAN / ISO-TP path only; the final response must arrive within `DiagnosticOptions.RequestTimeout` plus the bounded pending wait |
 | Check engine light and readiness monitors (service 01 PID 01) | Simulated | Through `MonitorStatusReader`; not part of `IDiagnosticService` |
@@ -125,7 +124,7 @@ var status = await new MonitorStatusReader(mock.Connection).ReadAsync(cancellati
 dotnet run --project tools/Diagnostic.Cli -- --simulate --info --freeze --monitors --uds-dtcs --did F187
 ```
 
-Each optional read runs for every ECU that answered. It uses `ReadEcuInfoAsync`, `ReadFreezeFrameAsync`, `MonitorStatusReader` and `UdsEcuReader` (read-only UDS for one ECU). That real ECUs answer UDS on the OBD-II request identifiers is not verified. All values from `--simulate` are made up.
+Each optional read runs for every ECU that answered. It uses `ReadEcuInfoAsync`, `ReadFreezeFrameAsync`, `MonitorStatusReader` and `UdsEcuReader` (read-only UDS for one ECU). That real ECUs answer UDS on the OBD-II request identifiers is not verified. All values from `--simulate` are made up. A failed optional read does not change the exit code.
 
 ## Permanent DTCs and VIN of one ECU
 
@@ -141,7 +140,7 @@ var vin = await new EcuVinReader(connection).ReadAsync(ecuId, cancellationToken)
 
 ## Not supported
 
-Real VCI hardware, non-CAN protocols' multi-message responses, extended/programming UDS sessions and security access, UDS Clear Diagnostic Information (0x14), active tests, coding, programming. The default UDS session (10 01) is supported only by `UdsReader` for the generic ECU `obd2`. Addressing a CAN ECU outside the standard OBD-II identifier ranges is not implemented either.
+Real VCI hardware, automatic 11/29-bit detection, non-CAN protocols' multi-message responses, UDS sessions and security access, UDS Clear Diagnostic Information (0x14), active tests, coding, programming. Addressing a CAN ECU outside the standard OBD-II identifier ranges is not implemented either.
 
 ## Temporary decisions (pending contract approval, PR #1)
 
