@@ -1,0 +1,6 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <sys:String x:Key="LiveParamsLoad">عرض المعاملات المدعومة</sys:String>
+    <sys:String x:Key="LiveParamsPickHint">علّم على المعاملات المطلوب قراءتها. إذا لم تعلّم على شيء تُقرأ كل المعاملات المدعومة.</sys:String>
+</ResourceDictionary>
