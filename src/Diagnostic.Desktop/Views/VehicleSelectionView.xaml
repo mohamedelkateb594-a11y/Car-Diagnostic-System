@@ -1,7 +1,8 @@
 <UserControl x:Class="Diagnostic.Desktop.Views.VehicleSelectionView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:services="clr-namespace:Diagnostic.Desktop.Services">
+             xmlns:services="clr-namespace:Diagnostic.Desktop.Services"
+             xmlns:views="clr-namespace:Diagnostic.Desktop.Views">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel>
             <TextBlock Style="{StaticResource Text.Title}"
@@ -108,59 +109,8 @@
                 </DataGrid.Columns>
             </DataGrid>
 
-            <!-- (2) VIN check, offline. Years are candidates; a manufacturer is shown only from the documented table. -->
-            <TextBlock Style="{StaticResource Text.Secondary}" FontWeight="SemiBold" Margin="0,20,0,0" TextWrapping="Wrap"
-                       Text="{Binding [SelVinHeading], Source={x:Static services:LocalizationService.Instance}}" />
-            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                <TextBlock VerticalAlignment="Center" Margin="0,0,6,0" Style="{StaticResource Text.Secondary}"
-                           Text="{Binding [VehVin], Source={x:Static services:LocalizationService.Instance}}" />
-                <TextBox MinWidth="260" MaxLength="40" Text="{Binding VinText, UpdateSourceTrigger=PropertyChanged}" />
-                <Button Style="{StaticResource Button.Default}" Margin="8,0,0,0" Command="{Binding DecodeVinCommand}"
-                        Content="{Binding [SelVinDecode], Source={x:Static services:LocalizationService.Instance}}" />
-            </StackPanel>
-            <StackPanel Margin="0,8,0,0" Visibility="{Binding HasVinResult, Converter={StaticResource BoolToVis}}">
-                <TextBlock FontWeight="SemiBold" TextWrapping="Wrap">
-                    <TextBlock.Text>
-                        <MultiBinding Converter="{StaticResource LocalizeConverter}">
-                            <Binding Path="VinStateKey" />
-                            <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
-                        </MultiBinding>
-                    </TextBlock.Text>
-                </TextBlock>
-                <StackPanel Visibility="{Binding VinIsValid, Converter={StaticResource BoolToVis}}">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Text.Secondary}"
-                                   Text="{Binding [SelVinWmi], Source={x:Static services:LocalizationService.Instance}}" />
-                        <TextBlock Style="{StaticResource Text.Secondary}" Text=": " />
-                        <TextBlock Text="{Binding VinWmi}" />
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Text.Secondary}"
-                                   Text="{Binding [SelVinYears], Source={x:Static services:LocalizationService.Instance}}" />
-                        <TextBlock Style="{StaticResource Text.Secondary}" Text=": " />
-                        <TextBlock Text="{Binding VinYearsText}" />
-                    </StackPanel>
-                    <TextBlock TextWrapping="Wrap">
-                        <TextBlock.Text>
-                            <MultiBinding Converter="{StaticResource LocalizeConverter}">
-                                <Binding Path="VinCheckDigitKey" />
-                                <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
-                            </MultiBinding>
-                        </TextBlock.Text>
-                    </TextBlock>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock TextWrapping="Wrap">
-                            <TextBlock.Text>
-                                <MultiBinding Converter="{StaticResource LocalizeConverter}">
-                                    <Binding Path="VinManufacturerKey" />
-                                    <Binding Path="Revision" Source="{x:Static services:LocalizationService.Instance}" />
-                                </MultiBinding>
-                            </TextBlock.Text>
-                        </TextBlock>
-                        <TextBlock Margin="6,0,0,0" FontWeight="SemiBold" Text="{Binding VinManufacturerText}" />
-                    </StackPanel>
-                </StackPanel>
-            </StackPanel>
+            <!-- (2) VIN search. -->
+            <views:VinSearchPanel />
 
             <!-- (3) Trouble code search box (definitions, not codes read from the car). -->
             <TextBlock Style="{StaticResource Text.Secondary}" FontWeight="SemiBold" Margin="0,20,0,0" TextWrapping="Wrap"
