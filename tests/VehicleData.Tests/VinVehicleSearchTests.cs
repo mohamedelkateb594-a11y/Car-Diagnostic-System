@@ -23,20 +23,24 @@ public sealed class VinVehicleSearchTests : IDisposable
         return data;
     }
 
-    // Invented TEST DATA: WMI "1M8" is not really assigned to this name.
-    private static WmiRegistry Wmi(string manufacturer)
+    // Invented TEST DATA: these WMIs are not really assigned to the given names.
+    private static WmiRegistry Wmi(string manufacturer, params string[] codes)
     {
+        if (codes.Length == 0)
+            codes = ["1M8"];
+        var rows = string.Join(",", codes.Select(code =>
+            $$"""{"wmi":"{{code}}","manufacturer":"{{manufacturer}}","source":"test-src","retrieved_on":"2026-12-12"}"""));
         var json = """
             {"format_version":1,"data_version":1,
             "sources":[{"key":"test-src","title":"Invented","url":"https://example.invalid/wmi","license":"test only","verification":"sample_unverified","use":"data","reviewed_on":"2026-12-12"}],
-            "wmi":[{"wmi":"1M8","manufacturer":"MAKER","source":"test-src","retrieved_on":"2026-12-12"}]}
-            """.Replace("MAKER", manufacturer);
+            "wmi":[ROWS]}
+            """.Replace("ROWS", rows);
         return WmiRegistry.Parse(Encoding.UTF8.GetBytes(json));
     }
 
     // Position 10 is the year code ('A' = 1980, 30-year cycle).
-    private static string VinFor(int year) =>
-        "1M8GDM9AX" + "ABCDEFGHJKLMNPRSTVWXY123456789"[(year - 1980) % 30] + "P042788";
+    private static string VinFor(int year, string wmi = "1M8") =>
+        wmi + "GDM9AX" + "ABCDEFGHJKLMNPRSTVWXY123456789"[(year - 1980) % 30] + "P042788";
 
     [Fact]
     public async Task Vin_finds_variants_of_the_named_make_for_its_model_year()
@@ -53,6 +57,33 @@ public sealed class VinVehicleSearchTests : IDisposable
         Assert.All(result.Data.Candidates, v => Assert.Equal(0.4, v.Confidence));
     }
 
+    [Fact]
+    public async Task A_variant_matching_several_candidate_years_is_listed_once()
+    {
+        // With latestYear 2060 the year code of 2019 also means 2049; open-ended variants match both.
+        var service = new VehicleSelectionService(Loaded(), Wmi("TOYOTA TEST CORPORATION"));
+
+        var result = await service.SearchByVinAsync(VinFor(2019), Ct, 2060);
+
+        var ids = result.Data!.Candidates.Select(v => v.DefinitionId).ToList();
+        Assert.NotEmpty(ids);
+        Assert.Equal(ids.Distinct().Count(), ids.Count);
+    }
+
+    [Fact]
+    public async Task Two_wmis_of_one_manufacturer_find_the_same_variants()
+    {
+        var service = new VehicleSelectionService(Loaded(), Wmi("TOYOTA TEST CORPORATION", "1M8", "2M8"));
+
+        var first = await service.SearchByVinAsync(VinFor(2019), Ct, 2027);
+        var second = await service.SearchByVinAsync(VinFor(2019, "2M8"), Ct, 2027);
+
+        Assert.NotEmpty(first.Data!.Candidates);
+        Assert.Equal(
+            first.Data.Candidates.Select(v => v.DefinitionId),
+            second.Data!.Candidates.Select(v => v.DefinitionId));
+    }
+
     [Theory]
     [InlineData("Unlisted Test Maker")]
     [InlineData("TOYOTALIKE")]
@@ -63,7 +94,22 @@ public sealed class VinVehicleSearchTests : IDisposable
         var result = await service.SearchByVinAsync(VinFor(2019), Ct, 2027);
 
         Assert.Equal(OperationStatus.Success, result.Status);
-        Assert.Empty(result.Data!.Candidates);
+        Assert.Equal(manufacturer, result.Data!.Lookup.Manufacturer?.Manufacturer);
+        Assert.Empty(result.Data.Candidates);
+    }
+
+    [Fact]
+    public async Task An_unknown_wmi_in_the_shipped_table_names_no_manufacturer()
+    {
+        var shipped = WmiRegistry.LoadFile(RepoFiles.Find("data", "vin", "vin_sources.json"));
+        var service = new VehicleSelectionService(Loaded(), shipped);
+
+        var result = await service.SearchByVinAsync(VinFor(2019, "ZZZ"), Ct, 2027);
+
+        Assert.Equal(OperationStatus.Success, result.Status);
+        Assert.True(result.Data!.Lookup.ManufacturerTableLoaded);
+        Assert.Null(result.Data.Lookup.Manufacturer);
+        Assert.Empty(result.Data.Candidates);
     }
 
     [Fact]
