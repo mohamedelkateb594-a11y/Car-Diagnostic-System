@@ -13,6 +13,7 @@ public sealed class LiveDataViewModel : EcuScopedViewModel, IDisposable
     private readonly ILiveParameterSource? _parameterSource;
     private readonly Func<DateTimeOffset> _clock;
     private CancellationTokenSource? _cts;
+    private CancellationTokenSource? _read;
     private CancellationTokenSource? _parameterLoad;
     private string _parameterIdsText = string.Empty;
     private bool _isRunning;
@@ -44,11 +45,12 @@ public sealed class LiveDataViewModel : EcuScopedViewModel, IDisposable
         // Samples are added to existing series without changing this collection; PollOnceAsync raises the commands then.
         Series.CollectionChanged += (_, _) => RaiseCanExecuteChanged();
 
-        // Parameter ids belong to one ECU.
+        // A read and the parameter ids belong to one ECU.
         PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(SelectedEcu))
             {
+                CancelRead();
                 ForgetParameters();
             }
         };
@@ -107,16 +109,27 @@ public sealed class LiveDataViewModel : EcuScopedViewModel, IDisposable
 
     public void Dispose()
     {
+        CancelRead();
         Stop();
         ResetParameterList();
     }
 
     protected override void OnEcusRefreshed()
     {
+        // Before Stop, so that the read in flight is already marked as outdated when its token is cancelled.
+        CancelRead();
         Stop();
         Series.Clear();
         HasSimulatedData = false;
         ForgetParameters();
+    }
+
+    // Cancels the read in flight. Whatever it still returns or throws is ignored.
+    private void CancelRead()
+    {
+        var pending = _read;
+        _read = null;
+        pending?.Cancel();
     }
 
     // The ECU, scan or session changed: nothing chosen for the previous one is kept.
@@ -259,7 +272,10 @@ public sealed class LiveDataViewModel : EcuScopedViewModel, IDisposable
         }
     }
 
-    /// <summary>Reads one sample set. Returns false when polling should stop (failure or no session).</summary>
+    /// <summary>
+    /// Reads one sample set for the session and ECU selected when it starts. Returns false when polling should stop
+    /// (failure or no session). An outdated read changes nothing and returns true.
+    /// </summary>
     internal async Task<bool> PollOnceAsync(CancellationToken ct)
     {
         var info = Session.Info;
@@ -269,11 +285,18 @@ public sealed class LiveDataViewModel : EcuScopedViewModel, IDisposable
             return false;
         }
 
+        using var read = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        _read = read;
         try
         {
             var ids = ParameterIdsText
                 .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            var result = await _diagnostics.ReadLiveDataAsync(info.SessionId, ecu.EcuId, ids, ct);
+            var result = await _diagnostics.ReadLiveDataAsync(info.SessionId, ecu.EcuId, ids, read.Token);
+            if (_read != read)
+            {
+                return true; // the session, scan or ECU changed meanwhile
+            }
+
             SetResultStatus(result);
             if (!IsUsable(result))
             {
@@ -296,6 +319,12 @@ public sealed class LiveDataViewModel : EcuScopedViewModel, IDisposable
             RaiseCanExecuteChanged();
             return true;
         }
+        catch (Exception ex) when (_read != read)
+        {
+            // Includes the cancellation caused by the change: not a failure to show.
+            Logger.LogDebug(ex, "An outdated live data read ended with an exception.");
+            return true;
+        }
         catch (OperationCanceledException)
         {
             throw;
@@ -305,6 +334,13 @@ public sealed class LiveDataViewModel : EcuScopedViewModel, IDisposable
             Logger.LogError(ex, "Live data polling failed.");
             SetStatus("OpStatus_Failed", ex.Message);
             return false;
+        }
+        finally
+        {
+            if (_read == read)
+            {
+                _read = null;
+            }
         }
     }
 }
