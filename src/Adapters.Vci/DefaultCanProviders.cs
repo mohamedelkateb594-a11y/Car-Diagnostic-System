@@ -11,6 +11,12 @@ public static class DefaultCanProviders
     /// The bit rates apply to J2534 and SLCAN; SocketCAN takes it from the system.
     /// </summary>
     public static IReadOnlyList<ICanChannelSourceProvider> Create(
-        J2534Options? j2534 = null, SlcanBitrate slcanBitrate = SlcanBitrate.Kbps500) =>
-        [new SocketCanProvider(), new J2534Provider(options: j2534), new SlcanProvider(bitrate: slcanBitrate)];
+        J2534Options? j2534 = null,
+        SlcanBitrate slcanBitrate = SlcanBitrate.Kbps500,
+        CanHardwareSeams? seams = null) =>
+    [
+        new SocketCanProvider(),
+        new J2534Provider(seams?.J2534Catalog, seams?.LoadJ2534, j2534),
+        new SlcanProvider(seams?.SerialPorts, slcanBitrate, seams?.OpenSlcan),
+    ];
 }

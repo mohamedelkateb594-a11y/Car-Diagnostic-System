@@ -36,7 +36,7 @@ public class CliTests
         Assert.DoesNotContain("ermanent", text, StringComparison.Ordinal);
     }
 
-    [Fact(Skip = "Temporary: locating a CI failure")]
+    [Fact]
     public async Task Optional_reads_are_printed_per_ecu()
     {
         var (code, text) = await RunAsync(
@@ -52,6 +52,23 @@ public class CliTests
         // The second ECU rejects UDS: that is reported, never shown as an empty list.
         Assert.Contains("UDS trouble codes not read:", text, StringComparison.Ordinal);
         Assert.DoesNotContain("UDS trouble codes: 0", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Supported_parameters_uds_count_and_tester_present_are_read_per_ecu()
+    {
+        var (code, text) = await RunAsync(["--simulate", "--pids", "--uds-count", "--uds-ping"]);
+
+        Assert.Equal(0, code);
+        Assert.Contains("Supported parameters: 4", text, StringComparison.Ordinal);
+        Assert.Contains("obd2.01.0C Engine speed (rpm)", text, StringComparison.Ordinal);
+        Assert.Contains("UDS trouble code count: 1", text, StringComparison.Ordinal);
+        Assert.Contains("UDS TesterPresent: answered", text, StringComparison.Ordinal);
+
+        // The second ECU rejects both UDS services: reported, never shown as zero or as an answer.
+        Assert.Contains("UDS trouble code count not read:", text, StringComparison.Ordinal);
+        Assert.Contains("UDS TesterPresent: no positive answer:", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("UDS trouble code count: 0", text, StringComparison.Ordinal);
     }
 
     [Theory]
