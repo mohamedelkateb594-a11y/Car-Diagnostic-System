@@ -6,18 +6,17 @@ using Microsoft.Extensions.Logging;
 
 namespace Diagnostic.Presentation.ViewModels;
 
-public sealed class LiveDataViewModel : EcuScopedViewModel
+public sealed class LiveDataViewModel : EcuScopedViewModel, IDisposable
 {
     private readonly IDiagnosticService _diagnostics;
     private readonly IExportFileService? _export;
     private readonly ILiveParameterSource? _parameterSource;
     private readonly Func<DateTimeOffset> _clock;
     private CancellationTokenSource? _cts;
+    private CancellationTokenSource? _parameterLoad;
     private string _parameterIdsText = string.Empty;
     private bool _isRunning;
     private bool _hasSimulatedData;
-    private bool _isLoadingParameters;
-    private int _parameterGeneration;
 
     public LiveDataViewModel(
         IDiagnosticService diagnostics,
@@ -40,17 +39,17 @@ public sealed class LiveDataViewModel : EcuScopedViewModel
         LoadParametersCommand = Track(new AsyncRelayCommand(
             LoadParametersAsync,
             () => _parameterSource is not null && Session.IsActive && SelectedEcu is not null
-                  && !IsRunning && !_isLoadingParameters));
+                  && !IsRunning && _parameterLoad is null));
 
         // Samples are added to existing series without changing this collection; PollOnceAsync raises the commands then.
         Series.CollectionChanged += (_, _) => RaiseCanExecuteChanged();
 
-        // A parameter list belongs to one ECU.
+        // Parameter ids belong to one ECU.
         PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(SelectedEcu))
             {
-                ClearParameters();
+                ForgetParameters();
             }
         };
     }
@@ -62,7 +61,10 @@ public sealed class LiveDataViewModel : EcuScopedViewModel
     /// <summary>The parameters the selected ECU reports as supported, once loaded.</summary>
     public ObservableCollection<LiveParameterChoice> Parameters { get; } = new();
 
-    /// <summary>Comma-separated parameter ids. Empty asks the engine for every supported parameter.</summary>
+    /// <summary>
+    /// Comma-separated parameter ids. Empty asks the engine for every supported parameter. Cleared, typed ids
+    /// included, when the ECU, scan or session changes.
+    /// </summary>
     public string ParameterIdsText
     {
         get => _parameterIdsText;
@@ -103,22 +105,35 @@ public sealed class LiveDataViewModel : EcuScopedViewModel
 
     public void Stop() => _cts?.Cancel();
 
+    public void Dispose()
+    {
+        Stop();
+        ResetParameterList();
+    }
+
     protected override void OnEcusRefreshed()
     {
         Stop();
         Series.Clear();
         HasSimulatedData = false;
-        ClearParameters();
+        ForgetParameters();
     }
 
-    private void ClearParameters()
+    // The ECU, scan or session changed: nothing chosen for the previous one is kept.
+    private void ForgetParameters()
     {
-        _parameterGeneration++;
-        if (Parameters.Count > 0)
-        {
-            Parameters.Clear();
-            ParameterIdsText = string.Empty;
-        }
+        ResetParameterList();
+        ParameterIdsText = string.Empty;
+    }
+
+    // Cancels a pending load and empties the list. The id text is left to the caller.
+    private void ResetParameterList()
+    {
+        var pending = _parameterLoad;
+        _parameterLoad = null;
+        pending?.Cancel();
+        Parameters.Clear();
+        RaiseCanExecuteChanged();
     }
 
     private async Task LoadParametersAsync()
@@ -130,16 +145,18 @@ public sealed class LiveDataViewModel : EcuScopedViewModel
             return;
         }
 
-        ClearParameters();
-        var generation = _parameterGeneration;
-        _isLoadingParameters = true;
+        ResetParameterList();
+        var load = new CancellationTokenSource();
+        var token = load.Token;
+        _parameterLoad = load;
         RaiseCanExecuteChanged();
         try
         {
-            var result = await _parameterSource.GetSupportedAsync(info.SessionId, ecu.EcuId, CancellationToken.None);
-            if (generation != _parameterGeneration)
+            // WaitAsync ends the wait even when the source does not watch the token.
+            var result = await _parameterSource.GetSupportedAsync(info.SessionId, ecu.EcuId, token).WaitAsync(token);
+            if (_parameterLoad != load)
             {
-                return; // the ECU or session changed meanwhile
+                return;
             }
 
             SetResultStatus(result);
@@ -148,20 +165,39 @@ public sealed class LiveDataViewModel : EcuScopedViewModel
                 return;
             }
 
+            // Ids already in the text box for this ECU show as ticked.
+            var typed = ParameterIdsText
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             foreach (var parameter in result.Data!)
             {
-                Parameters.Add(new LiveParameterChoice(parameter, ApplySelection));
+                Parameters.Add(new LiveParameterChoice(
+                    parameter, ApplySelection, typed.Contains(parameter.ParameterId)));
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            if (_parameterLoad == load)
+            {
+                SetStatus("OpStatus_Cancelled");
             }
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Loading the supported parameters failed.");
-            SetStatus("OpStatus_Failed", ex.Message);
+            if (_parameterLoad == load)
+            {
+                SetStatus("OpStatus_Failed", ex.Message);
+            }
         }
         finally
         {
-            _isLoadingParameters = false;
-            RaiseCanExecuteChanged();
+            if (_parameterLoad == load)
+            {
+                _parameterLoad = null;
+                RaiseCanExecuteChanged();
+            }
+
+            load.Dispose();
         }
     }
 

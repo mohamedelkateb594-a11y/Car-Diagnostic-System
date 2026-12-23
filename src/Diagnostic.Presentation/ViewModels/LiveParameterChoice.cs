@@ -8,10 +8,11 @@ public sealed class LiveParameterChoice : ObservableObject
     private readonly Action _changed;
     private bool _isSelected;
 
-    public LiveParameterChoice(LiveParameterInfo info, Action changed)
+    public LiveParameterChoice(LiveParameterInfo info, Action changed, bool isSelected = false)
     {
         Info = info;
         _changed = changed;
+        _isSelected = isSelected;
     }
 
     public LiveParameterInfo Info { get; }
