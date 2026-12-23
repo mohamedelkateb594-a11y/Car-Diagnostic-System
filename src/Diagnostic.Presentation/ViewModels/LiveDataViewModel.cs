@@ -45,12 +45,13 @@ public sealed class LiveDataViewModel : EcuScopedViewModel, IDisposable
         // Samples are added to existing series without changing this collection; PollOnceAsync raises the commands then.
         Series.CollectionChanged += (_, _) => RaiseCanExecuteChanged();
 
-        // A read and the parameter ids belong to one ECU.
+        // A read, its samples and the parameter ids belong to one ECU.
         PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(SelectedEcu))
             {
                 CancelRead();
+                ClearSamples();
                 ForgetParameters();
             }
         };
@@ -119,9 +120,14 @@ public sealed class LiveDataViewModel : EcuScopedViewModel, IDisposable
         // Before Stop, so that the read in flight is already marked as outdated when its token is cancelled.
         CancelRead();
         Stop();
+        ClearSamples();
+        ForgetParameters();
+    }
+
+    private void ClearSamples()
+    {
         Series.Clear();
         HasSimulatedData = false;
-        ForgetParameters();
     }
 
     // Cancels the read in flight. Whatever it still returns or throws is ignored.
