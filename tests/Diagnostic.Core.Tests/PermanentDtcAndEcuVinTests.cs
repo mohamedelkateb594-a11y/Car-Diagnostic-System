@@ -57,23 +57,36 @@ public class PermanentDtcAndEcuVinTests
         Assert.Empty(parsed.Value);
     }
 
-    [Fact]
-    public void Permanent_dtc_response_with_pairs_only_skips_the_padding()
+    [Theory]
+    [InlineData("4A")] // no count byte
+    [InlineData("4A01")] // count without its code
+    [InlineData("4A0101")] // half a code; must not be read as P0101
+    [InlineData("4A020133")] // one of two codes
+    [InlineData("4A02013301")] // second code cut in half
+    [InlineData("4A0001")] // data although the count is zero
+    [InlineData("4A000000")]
+    [InlineData("4A010133C100")] // more codes than counted
+    [InlineData("4A0101330000")] // trailing padding
+    [InlineData("4A010000")] // counted code is padding
+    [InlineData("4A020133 0000")]
+    [InlineData("4A013300 00")] // pairs without a count byte
+    [InlineData("4AFF0133")]
+    [InlineData("430000")] // answer to another service
+    [InlineData("7F0A")] // cut negative response
+    [InlineData("7F0311")] // negative response of another service
+    [InlineData("00")]
+    public void Permanent_dtc_wrong_truncated_or_corrupt_response_is_invalid_and_carries_no_value(string hex)
     {
-        var parsed = Obd2PermanentDtcs.ParseResponse([0x4A, 0x01, 0x33, 0x00, 0x00]);
+        var parsed = Obd2PermanentDtcs.ParseResponse(Convert.FromHexString(hex.Replace(" ", string.Empty)));
 
-        Assert.Equal(OperationStatus.Success, parsed.Status);
-        Assert.Equal(new[] { "P0133" }, parsed.Value);
+        Assert.Equal(OperationStatus.InvalidResponse, parsed.Status);
+        Assert.Null(parsed.Value);
     }
 
-    [Theory]
-    [InlineData("4A020133")]
-    [InlineData("4A")]
-    [InlineData("430000")]
-    [InlineData("00")]
-    public void Permanent_dtc_wrong_or_truncated_response_is_invalid_and_carries_no_value(string hex)
+    [Fact]
+    public void Permanent_dtc_empty_response_is_invalid()
     {
-        var parsed = Obd2PermanentDtcs.ParseResponse(Convert.FromHexString(hex));
+        var parsed = Obd2PermanentDtcs.ParseResponse([]);
 
         Assert.Equal(OperationStatus.InvalidResponse, parsed.Status);
         Assert.Null(parsed.Value);
