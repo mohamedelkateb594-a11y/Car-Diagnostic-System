@@ -106,7 +106,9 @@ class Conflicts(unittest.TestCase):
         return {"sources": [{"key": "t", "name": "t", "license": "CC0", "verification": "sample_unverified"}],
                 "manufacturers": [{"name": "Kia", "source": "t", "models": [{"name": "Rio", "source": "t", "variants": [
                     {"year_from": 2018, "engine_code": "G4LC", "engine_desc": desc, "source": "t"}]}]}]}
-    def desc(self, c): return c.execute("SELECT engine_desc FROM vehicle_variants WHERE engine_code='G4LC'").fetchone()[0]
+    # The seed also has G4LC (Hyundai Accent), so select the Kia Rio row this class imports.
+    def desc(self, c): return c.execute("SELECT v.engine_desc FROM vehicle_variants v JOIN vehicle_models mo ON mo.id=v.model_id "
+                                        "WHERE v.engine_code='G4LC' AND mo.name='Rio'").fetchone()[0]
     def test_default_updates_but_counts(self):
         c = fresh(); import_payload(c, self.payload("1.4"))
         s = import_payload(c, self.payload("1.2")); self.assertEqual((s["updated"], s["skipped"], self.desc(c)), (1, 0, "1.2"))
