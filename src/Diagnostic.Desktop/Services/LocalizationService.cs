@@ -48,9 +48,8 @@ public sealed class LocalizationService : ObservableObject
         var strings = Load($"Strings.{code}.xaml");
         strings.MergedDictionaries.Add(Load($"Reference.{code}.xaml"));
 
-        // The strings of the VCI status screen, the PDF report and the VIN search are in their own files, so the
-        // shared file stays as it is.
-        foreach (var extra in new[] { "Strings.Vci", "Strings.Reports", "Strings.VinSearch" })
+        // Feature strings are in their own files, so the shared file stays as it is.
+        foreach (var extra in new[] { "Strings.Vci", "Strings.Reports", "Strings.VinSearch", "Strings.LiveParams" })
         {
             foreach (DictionaryEntry entry in Load($"{extra}.{code}.xaml"))
             {

@@ -1,4 +1,5 @@
 using Adapters.Abstractions;
+using Adapters.Mock;
 using Contracts;
 using Diagnostic.Core;
 using Diagnostic.Desktop.Navigation;
@@ -63,6 +64,14 @@ public static class ServiceRegistration
         }));
         services.AddSingleton<IDtcClearService, DtcClearServiceAdapter>();
         services.AddSingleton<IConfirmationService, WpfConfirmationService>();
+
+        // The supported-parameters call is also outside IDiagnosticService; ask the backend's own service.
+        services.AddSingleton<ILiveParameterSource>(sp => sp.GetRequiredService<IDiagnosticBackend>().Diagnostics switch
+        {
+            MockDiagnosticService mock => new LiveParameterSourceAdapter(mock.GetSupportedParametersAsync),
+            DiagnosticService core => new LiveParameterSourceAdapter(core.GetSupportedParametersAsync),
+            _ => throw new InvalidOperationException("The registered backend cannot list supported parameters."),
+        });
 
         // The engine's trouble code descriptions come from the vehicle definition data (confirmed generic codes only).
         // The description service wraps whatever backend is registered; the backend keeps ownership of its service.
