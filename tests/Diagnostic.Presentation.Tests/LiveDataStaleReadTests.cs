@@ -79,12 +79,83 @@ public class LiveDataStaleReadTests
         }
     }
 
+    private static async Task ReadAsync(
+        LiveDataViewModel vm, GatedDiagnostics gate, OperationResult<IReadOnlyList<LiveDataPoint>> reply)
+    {
+        var read = vm.PollOnceAsync(CancellationToken.None);
+        gate.Calls[^1].Reply.SetResult(reply);
+        Assert.True(await read);
+    }
+
     private static void AssertUntouched(LiveDataViewModel vm)
     {
         Assert.Empty(vm.Series);
         Assert.False(vm.HasSimulatedData);
         Assert.Null(vm.StatusKey);
         Assert.Null(vm.StatusDetail);
+    }
+
+    [Fact]
+    public async Task ChangingTheEcu_ClearsItsSamples_AndTheNewEcuStartsFresh()
+    {
+        var (h, gate, vm, good) = await CreateAsync();
+        await ReadAsync(vm, gate, good);
+        await ReadAsync(vm, gate, good);
+        Assert.True(vm.HasSimulatedData);
+
+        Change("ecu", h, vm);
+
+        Assert.Empty(vm.Series);
+        Assert.False(vm.HasSimulatedData);
+
+        await ReadAsync(vm, gate, good);
+
+        Assert.Equal("other", gate.Calls[^1].EcuId);
+        Assert.Equal(good.Data!.Count, vm.Series.Count);
+        Assert.All(vm.Series, series => Assert.Single(series.Values));
+        Assert.True(vm.HasSimulatedData);
+    }
+
+    [Fact]
+    public async Task ALateReplyFromTheOldEcu_DoesNotBringItsSamplesBack()
+    {
+        var (h, gate, vm, good) = await CreateAsync();
+        await ReadAsync(vm, gate, good);
+        var pending = vm.PollOnceAsync(CancellationToken.None);
+
+        Change("ecu", h, vm);
+        gate.Calls[^1].Reply.SetResult(good);
+
+        Assert.True(await pending);
+        Assert.Empty(vm.Series);
+        Assert.False(vm.HasSimulatedData);
+    }
+
+    [Fact]
+    public async Task SelectingNoEcu_ClearsTheSamples_AndReadsNothing()
+    {
+        var (_, gate, vm, good) = await CreateAsync();
+        await ReadAsync(vm, gate, good);
+
+        vm.SelectedEcu = null;
+
+        Assert.Empty(vm.Series);
+        Assert.False(vm.HasSimulatedData);
+        Assert.False(vm.StartCommand.CanExecute(null));
+        Assert.False(await vm.PollOnceAsync(CancellationToken.None));
+        Assert.Single(gate.Calls);
+    }
+
+    [Fact]
+    public async Task NormalReads_KeepAddingToTheSamples()
+    {
+        var (_, gate, vm, good) = await CreateAsync();
+        await ReadAsync(vm, gate, good);
+
+        vm.SelectedEcu = vm.SelectedEcu; // choosing the same ECU is not a change
+        await ReadAsync(vm, gate, good);
+
+        Assert.All(vm.Series, series => Assert.Equal(2, series.Values.Count));
     }
 
     [Theory]
