@@ -100,7 +100,7 @@ Confirming that these tasks are implemented is the responsibility of their owner
   - **Todo.** Not started.
 No advanced task starts without written project-owner approval.
 
-[A-CI]: https://github.com/mohamedelkateb594-a11y/Car-Diagnostic-System/actions/runs/51261677287
+[A-CI]: https://github.com/mohamedelkateb594-a11y/Car-Diagnostic-System/actions/runs/51336576603 (PR #76, commit ec37557; latest runs: https://github.com/mohamedelkateb594-a11y/Car-Diagnostic-System/pull/76/checks)
 [DESK-CI]: https://github.com/mohamedelkateb594-a11y/Car-Diagnostic-System/actions/runs/51255054948
 [DATA-CI]: https://github.com/mohamedelkateb594-a11y/Car-Diagnostic-System/actions/runs/51081515759
 
