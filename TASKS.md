@@ -11,11 +11,13 @@ Statuses: `Todo`, `In Progress`, `Blocked`, `Review`, `Done`. Update status only
 
 ## Phase 1 — Mock-first OBD-II vertical slice
 ### Developer A
-- [ ] A-101 Define adapter abstractions and connection lifecycle.
-- [ ] A-102 Implement Mock Adapter with deterministic responses.
-- [ ] A-103 Implement OBD-II request/response parsing for agreed initial services.
-- [ ] A-104 Implement read-only VIN/PID/DTC workflows where supported by the selected protocol profile.
-- [ ] A-105 Add unit tests for parsing, timeout, disconnect and invalid response.
+- [x] A-101 Define adapter abstractions and connection lifecycle.
+- [x] A-102 Implement Mock Adapter with deterministic responses.
+- [x] A-103 Implement OBD-II request/response parsing for agreed initial services.
+- [x] A-104 Implement read-only VIN/PID/DTC workflows where supported by the selected protocol profile.
+- [x] A-105 Add unit tests for parsing, timeout, disconnect and invalid response.
+
+A-101 to A-105: code in `src/`, tests in `tests/Diagnostic.Core.Tests` and `tests/Diagnostic.Protocols.Tests`, run by CI. Simulated data only; not verified on real hardware.
 
 ### Developer B
 - [ ] B-101 Design initial SQLite vehicle-definition schema.
