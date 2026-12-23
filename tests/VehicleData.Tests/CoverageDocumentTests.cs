@@ -43,10 +43,11 @@ public sealed class CoverageDocumentTests
             let years = to.ValueKind == JsonValueKind.Null
                 ? $"{v.GetProperty("year_from").GetInt32()} onwards"
                 : $"{v.GetProperty("year_from").GetInt32()}-{to.GetInt32()}"
+            let market = v.TryGetProperty("market", out var m) ? m.GetString()! : "not recorded"
             select string.Join(
                 " | ",
                 Text(make, "name"), $"{Text(model, "name")} ({Text(model, "generation")})", years,
-                Text(v, "engine_code"), Text(v, "engine_desc"), Text(v, "fuel"), $"`{Text(v, "source")}`");
+                Text(v, "engine_code"), Text(v, "engine_desc"), Text(v, "fuel"), market, $"`{Text(v, "source")}`");
 
         var actual = Table("## Vehicles").Select(cells => string.Join(" | ", cells));
 
