@@ -49,7 +49,10 @@ public sealed class LocalizationService : ObservableObject
         strings.MergedDictionaries.Add(Load($"Reference.{code}.xaml"));
 
         // Feature strings are in their own files, so the shared file stays as it is.
-        foreach (var extra in new[] { "Strings.Vci", "Strings.Reports", "Strings.VinSearch", "Strings.LiveParams" })
+        foreach (var extra in new[]
+                 {
+                     "Strings.Vci", "Strings.Reports", "Strings.VinSearch", "Strings.LiveParams", "Strings.LiveStats",
+                 })
         {
             foreach (DictionaryEntry entry in Load($"{extra}.{code}.xaml"))
             {
