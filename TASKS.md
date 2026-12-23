@@ -1,6 +1,6 @@
 # Project Tasks & Delivery Plan
 
-Statuses: `Todo`, `In Progress`, `Blocked`, `Review`, `Done`. Update status only with evidence in a PR or test report.
+Statuses: `Todo`, `In Progress`, `Blocked`, `Review`, `Done`. Update status only with evidence in a PR or test report. Only the owner of a task confirms it as `Done`.
 
 ## Phase 0 — Foundation
 - [ ] FND-001 Confirm target .NET version, Windows support and package compatibility. Owner: A+C.
@@ -11,8 +11,8 @@ Statuses: `Todo`, `In Progress`, `Blocked`, `Review`, `Done`. Update status only
   - **Review.** Contract PR #1 is still open.
 - [x] FND-004 Create solution/projects and CI build skeleton. Owner: A coordinates.
   - **Done.** `CarDiagnosticSystem.sln`, `.github/workflows/`; runs [A-CI], [DESK-CI], [DATA-CI].
-- [x] FND-005 Add license/provenance schema for vehicle data. Owner: B.
-  - **Done.** `data/vehicle-definitions/schemas/vehicle-definitions.sql`; `test_every_row_has_source`, `RepositoryTests` [DATA-CI].
+- [ ] FND-005 Add license/provenance schema for vehicle data. Owner: B.
+  - **Review.** Tests found, to be confirmed by the task owner: `data/vehicle-definitions/schemas/vehicle-definitions.sql`; `test_every_row_has_source`, `RepositoryTests` [DATA-CI].
 
 ## Phase 1 — Mock-first OBD-II vertical slice
 Simulated data only: nothing in this phase is verified on real hardware.
@@ -30,32 +30,34 @@ Simulated data only: nothing in this phase is verified on real hardware.
   - **Done.** `tests/Diagnostic.Protocols.Tests`, `ReliabilityTests`, `PermanentDtcAndEcuVinTests` [A-CI].
 
 ### Developer B
-- [x] B-101 Design initial SQLite vehicle-definition schema.
-  - **Done.** `vehicle-definitions.sql`; `RepositoryTests`, `test_vehicle_db.py` [DATA-CI].
-- [x] B-102 Add source/license/provenance metadata model.
-  - **Done.** `Source_has_license_date_and_verification`, `test_source_and_license_on_results` [DATA-CI].
-- [x] B-103 Add small clearly labeled sample dataset.
-  - **Done.** `samples/sample_payload.json`; `test_samples_validate_and_are_labelled_sample` [DATA-CI].
-- [x] B-104 Build import validation and duplicate detection.
-  - **Done.** `test_validation_errors`, `Conflicts` in `test_tools.py` [DATA-CI].
-- [x] B-105 Add schema and import tests.
-  - **Done.** `tools/data-import/tests`, `tests/VehicleData.Tests` [DATA-CI].
+Confirming that these tasks are implemented is the responsibility of their owner (Developer B). Existing tests alone do not close them.
+- [ ] B-101 Design initial SQLite vehicle-definition schema.
+  - **Review.** Tests found, to be confirmed by the task owner: `vehicle-definitions.sql`; `RepositoryTests`, `test_vehicle_db.py` [DATA-CI].
+- [ ] B-102 Add source/license/provenance metadata model.
+  - **Review.** Tests found, to be confirmed by the task owner: `Source_has_license_date_and_verification`, `test_source_and_license_on_results` [DATA-CI].
+- [ ] B-103 Add small clearly labeled sample dataset.
+  - **Review.** Tests found, to be confirmed by the task owner: `samples/sample_payload.json`; `test_samples_validate_and_are_labelled_sample` [DATA-CI].
+- [ ] B-104 Build import validation and duplicate detection.
+  - **Review.** Tests found, to be confirmed by the task owner: `test_validation_errors`, `Conflicts` in `test_tools.py` [DATA-CI].
+- [ ] B-105 Add schema and import tests.
+  - **Review.** Tests found, to be confirmed by the task owner: `tools/data-import/tests`, `tests/VehicleData.Tests` [DATA-CI].
 
 ### Developer C
-- [x] C-101 Create WPF MVVM shell and navigation.
-  - **Done.** `NavigationServiceTests`, `MainViewModelTests` [DESK-CI].
-- [x] C-102 Build adapter selection/connection screen using Mock.
-  - **Done.** `ConnectionViewModelTests` [A-CI].
-- [x] C-103 Build vehicle identity screen.
-  - **Done.** `ScreenViewModelTests` (VehicleViewModel) [A-CI].
-- [x] C-104 Build scan results and DTC screens using mock services.
-  - **Done.** `ScreenViewModelTests`, `DtcClassificationTests` [A-CI].
+Confirming that these tasks are implemented is the responsibility of their owner (Developer C). Existing tests alone do not close them.
+- [ ] C-101 Create WPF MVVM shell and navigation.
+  - **Review.** Tests found, to be confirmed by the task owner: `NavigationServiceTests`, `MainViewModelTests` [DESK-CI].
+- [ ] C-102 Build adapter selection/connection screen using Mock.
+  - **Review.** Tests found, to be confirmed by the task owner: `ConnectionViewModelTests` [A-CI].
+- [ ] C-103 Build vehicle identity screen.
+  - **Review.** Tests found, to be confirmed by the task owner: `ScreenViewModelTests` (VehicleViewModel) [A-CI].
+- [ ] C-104 Build scan results and DTC screens using mock services.
+  - **Review.** Tests found, to be confirmed by the task owner: `ScreenViewModelTests`, `DtcClassificationTests` [A-CI].
 - [ ] C-105 Build Live Data screen and basic chart.
   - **In Progress.** `LiveDataViewModelTests` pass [A-CI]; the chart control (`Sparkline`) has no test.
-- [x] C-106 Add Arabic/English resource files and RTL test.
-  - **Done.** `LocalizationServiceTests.Use_Arabic_SetsRightToLeftAndReturnsLoadedString` [DESK-CI].
-- [x] C-107 Add simulated PDF/report output.
-  - **Done.** `PdfDocumentWriterTests`, `ReportsViewModelPdfTests` [A-CI]; `WpfReportPdfRendererTests` [DESK-CI].
+- [ ] C-106 Add Arabic/English resource files and RTL test.
+  - **Review.** Tests found, to be confirmed by the task owner: `LocalizationServiceTests.Use_Arabic_SetsRightToLeftAndReturnsLoadedString` [DESK-CI].
+- [ ] C-107 Add simulated PDF/report output.
+  - **Review.** Tests found, to be confirmed by the task owner: `PdfDocumentWriterTests`, `ReportsViewModelPdfTests` [A-CI]; `WpfReportPdfRendererTests` [DESK-CI].
 
 ## Phase 2 — First real hardware integration
 - [ ] HW-201 Record exact VCI make/model/firmware and available SDK/driver.
@@ -78,8 +80,8 @@ Simulated data only: nothing in this phase is verified on real hardware.
   - **Blocked.** ISO-TP and 11/29-bit addressing pass simulated tests [A-CI]; no vehicle has been tested.
 - [ ] COV-304 Add UDS read services only for documented/applicable profiles.
   - **In Progress.** Read-only 22, 19 01/02, 3E 00 pass simulated tests (`UdsEcuReaderTests`, `CliTests`) [A-CI]; no vehicle profile says where they apply.
-- [x] COV-305 Publish coverage matrix and limitations.
-  - **Done.** `docs/vehicle-data`; `CoverageDocumentTests` [DATA-CI].
+- [ ] COV-305 Publish coverage matrix and limitations.
+  - **Review.** Tests found, to be confirmed by the task owner: `docs/vehicle-data`; `CoverageDocumentTests` [DATA-CI].
 
 ## Phase 4 — Service functions
 - [ ] SVC-401 Define per-function applicability and preconditions.
