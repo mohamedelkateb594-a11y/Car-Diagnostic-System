@@ -1,6 +1,6 @@
 # Diagnostic Core (Developer A)
 
-Diagnostic engine. **Only simulated data has been exercised. No real VCI or vehicle is supported yet.** Everything is read-only except Clear DTC (`DtcClearer`), which needs an explicit confirmation.
+Diagnostic engine. **Only simulated data has been exercised. No real VCI or vehicle has been verified.** Everything is read-only except Clear DTC (`DtcClearer`), which needs an explicit confirmation.
 
 ## Run
 
@@ -140,7 +140,7 @@ var vin = await new EcuVinReader(connection).ReadAsync(ecuId, cancellationToken)
 
 ## Not supported
 
-Real VCI hardware, automatic 11/29-bit detection, non-CAN protocols' multi-message responses, UDS sessions and security access, UDS Clear Diagnostic Information (0x14), active tests, coding, programming. Addressing a CAN ECU outside the standard OBD-II identifier ranges is not implemented either.
+Tested real VCI hardware (the SocketCAN, J2534 and SLCAN paths have never run against a device or vehicle), automatic bit-rate detection (the console scanner takes `--bitrate`; the desktop app uses 500 kbit/s), non-CAN protocols' multi-message responses, UDS sessions and security access, UDS Clear Diagnostic Information (0x14), active tests, coding, programming. Addressing a CAN ECU outside the standard OBD-II identifier ranges is not implemented either.
 
 ## Temporary decisions (pending contract approval, PR #1)
 

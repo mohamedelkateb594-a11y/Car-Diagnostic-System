@@ -67,6 +67,15 @@ public class CliTests
     }
 
     [Fact]
+    public async Task A_bit_rate_is_accepted_with_a_device_id()
+    {
+        var (code, text) = await RunAsync(["--device", "mock:vehicle", "--bitrate", "250"]);
+
+        Assert.Equal(0, code);
+        Assert.Contains("VIN: TESTVEH0123456789", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Devices_lists_the_simulated_mock_devices()
     {
         var (code, text) = await RunAsync(["--devices"]);

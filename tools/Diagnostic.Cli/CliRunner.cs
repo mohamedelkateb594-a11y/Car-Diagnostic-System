@@ -1,6 +1,7 @@
 using System.Globalization;
 using Adapters.Slcan;
 using Adapters.Vci;
+using Adapters.Vci.J2534;
 using Adapters.Vci.Simulated;
 using Contracts;
 using Diagnostic.Core;
@@ -16,7 +17,7 @@ namespace Diagnostic.Cli;
 public static class CliRunner
 {
     private const string Usage =
-        "Usage: --devices | --simulate | --port <name> [--bitrate 500|250] | --device <id>\n"
+        "Usage: --devices | --simulate | --port <name> | --device <id> [--bitrate 500|250]\n"
         + "Optional reads per ECU: --info --freeze --monitors --uds-dtcs --did <4 hex digits> ; --watch repeats live data";
 
     // UDS DTC status bits: pending (0x04) or confirmed (0x08).
@@ -44,12 +45,15 @@ public static class CliRunner
             return 1;
         }
 
+        // The bit rate is never probed: a wrong one can disturb the bus. SocketCAN takes it from the system.
+        var bitrate = rate == "500" ? SlcanBitrate.Kbps500 : SlcanBitrate.Kbps250;
+        var j2534 = new J2534Options { BaudRate = rate == "500" ? 500_000u : 250_000u };
         var mock = new MockCanProvider();
         IReadOnlyList<ICanChannelSourceProvider> providers;
         string adapterId;
         if (listDevices)
         {
-            providers = [.. DefaultCanProviders.Create(), mock];
+            providers = [.. DefaultCanProviders.Create(j2534, bitrate), mock];
             adapterId = string.Empty;
         }
         else if (simulate)
@@ -67,13 +71,12 @@ public static class CliRunner
             }
 
             string portName = port;
-            var bitrate = rate == "500" ? SlcanBitrate.Kbps500 : SlcanBitrate.Kbps250;
             providers = [new SlcanProvider(() => [portName], bitrate)];
             adapterId = $"slcan:{portName}";
         }
         else
         {
-            providers = [.. DefaultCanProviders.Create(), mock];
+            providers = [.. DefaultCanProviders.Create(j2534, bitrate), mock];
             adapterId = device ?? string.Empty;
         }
 
