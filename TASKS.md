@@ -98,7 +98,7 @@ Simulated data only: nothing in this phase is verified on real hardware.
   - **Todo.** Not started.
 No advanced task starts without written project-owner approval.
 
-[A-CI]: PENDING
+[A-CI]: https://github.com/mohamedelkateb594-a11y/Car-Diagnostic-System/actions/runs/51261677287
 [DESK-CI]: https://github.com/mohamedelkateb594-a11y/Car-Diagnostic-System/actions/runs/51255054948
 [DATA-CI]: https://github.com/mohamedelkateb594-a11y/Car-Diagnostic-System/actions/runs/51081515759
 
