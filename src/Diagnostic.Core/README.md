@@ -150,6 +150,7 @@ var report = ServiceAuditReport.Format(content.Entries, content.DamagedLines);
 - Recorded: refusal without confirmation, the request before it is sent, and the result. No VIN, codes or user data.
 - If the request cannot be recorded, nothing is sent (`ErrorCode = AuditUnavailable`). If only the result cannot be recorded, the ECU's answer is kept and `Message` says so.
 - `Timeout`, `Cancelled`, `TransportError`, `InvalidResponse` or a missing result are reported as unknown: the vehicle may have changed.
+- Console: `dotnet run --project tools/Diagnostic.Cli -- clear-dtc --device <id> --audit audit.jsonl --confirm` and `-- audit-report audit.jsonl`. Without `--confirm` no adapter is opened and the refusal is recorded. `--simulate` rejects the clear.
 - The desktop app uses the in-memory default; it does not save the log or show the report yet.
 
 ## Not supported
