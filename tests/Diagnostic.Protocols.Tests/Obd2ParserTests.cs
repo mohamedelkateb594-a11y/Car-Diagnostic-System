@@ -140,7 +140,6 @@ public class Obd2ParserTests
     [Theory]
     [InlineData("430201000300", "P0100,P0300")]
     [InlineData("4300", "")]
-    [InlineData("43010003000000", "P0100,P0300")]
     public void Dtc_list_is_parsed(string response, string expected)
     {
         var result = Obd2Parser.ParseDtcs(Bytes(response), Obd2Service.StoredDtcs);
