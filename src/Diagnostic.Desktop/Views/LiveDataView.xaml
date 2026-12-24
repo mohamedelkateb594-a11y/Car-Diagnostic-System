@@ -75,6 +75,7 @@
                                 <controls:Sparkline Height="60" Margin="0,8,0,0"
                                                     Values="{Binding Values}"
                                                     Stroke="{DynamicResource Brush.Accent}" />
+                                <views:LiveSeriesStats Margin="0,8,0,0" />
                             </StackPanel>
                         </Border>
                     </DataTemplate>
