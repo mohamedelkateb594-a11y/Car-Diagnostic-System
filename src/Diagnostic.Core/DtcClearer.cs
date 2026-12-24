@@ -11,6 +11,8 @@ namespace Diagnostic.Core;
 /// This changes the vehicle. The caller must confirm explicitly; without confirmation nothing is sent.
 /// A success only means that the ECU answered 44: read the codes again to see the result. Whether the engine
 /// has to be off, and which other stored values the ECU resets, was not verified (see SOURCES.md).
+/// Precondition: the clear is not sent while the ECU reports a vehicle speed above zero (PID 01 0D). A speed
+/// that cannot be read does not block it. This is a project safety rule, not one taken from a standard.
 /// Every call is written to the audit log: refusals, the request before it is sent, and the result. If the
 /// request cannot be recorded it is not sent.
 /// </remarks>
@@ -19,6 +21,7 @@ public sealed class DtcClearer
     public const string ConfirmationRequiredCode = "ConfirmationRequired";
     public const string AuditUnavailableCode = "AuditUnavailable";
     public const string AuditFunction = "ClearDtc";
+    public const string VehicleMovingCode = "VehicleMoving";
 
     private readonly VciConnectionManager _connection;
 
@@ -58,6 +61,13 @@ public sealed class DtcClearer
                 LooksSimulated);
         }
 
+        var blocked = await CheckStationaryAsync(ct);
+        if (blocked is not null)
+        {
+            TryRecord(operation, ServiceAuditStage.Refused, blocked.Status, blocked.ErrorCode, blocked.IsSimulated);
+            return blocked;
+        }
+
         var result = await SendAsync(ct);
         if (TryRecord(operation, ServiceAuditStage.Completed, result.Status, result.ErrorCode, result.IsSimulated))
         {
@@ -67,6 +77,29 @@ public sealed class DtcClearer
         // The vehicle's answer stands: a log failure must not turn a done clear into a failed one.
         const string note = "The outcome could not be written to the audit log.";
         return result with { Message = result.Message is null ? note : $"{result.Message} {note}" };
+    }
+
+    /// <summary>Null when the clear may be sent; otherwise the result to return without sending it.</summary>
+    private async Task<OperationResult<bool>?> CheckStationaryAsync(CancellationToken ct)
+    {
+        var sent = await _connection.SendAsync([0x01, 0x0D], _connection.Generation, ct);
+        if (sent.Status is OperationStatus.Cancelled or OperationStatus.NotConnected or OperationStatus.TransportError)
+        {
+            return new OperationResult<bool>(
+                sent.Status, false, sent.Message, sent.ErrorCode, sent.TimestampUtc, sent.IsSimulated);
+        }
+
+        if (sent.Status == OperationStatus.Success && sent.Data is [0x41, 0x0D, var speed] && speed > 0)
+        {
+            return Results.Fail<bool>(
+                OperationStatus.SafetyPreconditionFailed,
+                VehicleMovingCode,
+                $"The vehicle reports {speed} km/h, so the codes were not cleared. Stop the vehicle and try again.",
+                _connection.Time,
+                sent.IsSimulated);
+        }
+
+        return null;
     }
 
     private async Task<OperationResult<bool>> SendAsync(CancellationToken ct)
