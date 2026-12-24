@@ -88,13 +88,16 @@ public sealed class JsonVehicleDefinitionRepository : IVehicleDefinitionReader
         // The generic OBD-II ECU is only returned for a vehicle that exists; an unknown id yields nothing.
         if (!TryParseId(vehicleDefinitionId, 'v', out var variantId))
             return Task.FromResult<IReadOnlyList<EcuInfo>>(Array.Empty<EcuInfo>());
-        var exists = _set.Variants.Any(x => x.Id == variantId);
-        if (!exists)
+        var variant = _set.Variants.FirstOrDefault(x => x.Id == variantId);
+        if (variant is null)
             return Task.FromResult<IReadOnlyList<EcuInfo>>(Array.Empty<EcuInfo>());
+
+        // A user-imported vehicle gets no ECU automatically, not even the generic ones.
+        var userImported = variant.SourceKey.StartsWith(Import.ImportMerger.UserPrefix, StringComparison.Ordinal);
 
         // Generic ECUs (no variant) apply to any existing OBD-II vehicle; variant-specific ones only to this variant.
         var results = _set.Ecus
-            .Where(x => x.VariantId is null || x.VariantId == variantId)
+            .Where(x => (x.VariantId is null && !userImported) || x.VariantId == variantId)
             .OrderBy(x => x.Id)
             .Select(x => new EcuInfo(
                 EcuDefinitionId: "e:" + x.Id.ToString(CultureInfo.InvariantCulture),
