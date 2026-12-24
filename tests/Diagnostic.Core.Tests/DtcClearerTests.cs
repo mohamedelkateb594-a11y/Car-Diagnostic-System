@@ -95,7 +95,7 @@ public class DtcClearerTests
     }
 
     [Fact]
-    public async Task Confirmed_clear_sends_04_and_reports_success_on_44()
+    public async Task Confirmed_clear_reads_the_speed_then_sends_04_and_reports_success_on_44()
     {
         var setup = await ConnectAsync(_ => [0x44]);
         await using var owner = setup.Manager;
@@ -105,7 +105,7 @@ public class DtcClearerTests
         Assert.Equal(OperationStatus.Success, result.Status);
         Assert.True(result.Data);
         Assert.True(result.IsSimulated);
-        Assert.Equal(new byte[] { 0x04 }, Assert.Single(setup.Seen));
+        Assert.Equal(new[] { "010D", "04" }, setup.Seen.Select(Convert.ToHexString));
     }
 
     [Fact]
