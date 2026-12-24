@@ -138,6 +138,20 @@ var vin = await new EcuVinReader(connection).ReadAsync(ecuId, cancellationToken)
 - The permanent-code read stays out of the console scanner and the UI until the `4A` layout is verified.
 - Both classes are additions outside the shared contracts.
 
+## Clear DTC audit
+
+```csharp
+var log = new FileServiceAuditLog(path);            // JSON lines; without it the entries stay in memory only
+var clearer = new DtcClearer(connection, log);
+var content = log.Read();
+var report = ServiceAuditReport.Format(content.Entries, content.DamagedLines);
+```
+
+- Recorded: refusal without confirmation, the request before it is sent, and the result. No VIN, codes or user data.
+- If the request cannot be recorded, nothing is sent (`ErrorCode = AuditUnavailable`). If only the result cannot be recorded, the ECU's answer is kept and `Message` says so.
+- `Timeout`, `Cancelled`, `TransportError`, `InvalidResponse` or a missing result are reported as unknown: the vehicle may have changed.
+- The desktop app uses the in-memory default; it does not save the log or show the report yet.
+
 ## Not supported
 
 Tested real VCI hardware (the SocketCAN, J2534 and SLCAN paths have never run against a device or vehicle), automatic bit-rate detection (the console scanner takes `--bitrate`; the desktop app uses 500 kbit/s), non-CAN protocols' multi-message responses, UDS sessions and security access, UDS Clear Diagnostic Information (0x14), active tests, coding, programming. Addressing a CAN ECU outside the standard OBD-II identifier ranges is not implemented either.
