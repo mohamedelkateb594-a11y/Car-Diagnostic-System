@@ -121,10 +121,12 @@ var status = await new MonitorStatusReader(mock.Connection).ReadAsync(cancellati
 ## Console scanner
 
 ```
-dotnet run --project tools/Diagnostic.Cli -- --simulate --info --freeze --monitors --uds-dtcs --did F187
+dotnet run --project tools/Diagnostic.Cli -- --simulate --pids --info --freeze --monitors --uds-dtcs --uds-count --uds-ping --did F187
 ```
 
 Each optional read runs for every ECU that answered. It uses `ReadEcuInfoAsync`, `ReadFreezeFrameAsync`, `MonitorStatusReader` and `UdsEcuReader` (read-only UDS for one ECU). That real ECUs answer UDS on the OBD-II request identifiers is not verified. All values from `--simulate` are made up. A failed optional read does not change the exit code.
+
+`--bitrate 500|250` (default 500) goes to J2534 and SLCAN; with a `socketcan:` device it is refused. Unknown, repeated or incomplete options print the usage, exit code 1. The scanner does not send `10 01` (it can end a session the ECU is in) and does not add DTC descriptions (no definition source).
 
 ## Permanent DTCs and VIN of one ECU
 

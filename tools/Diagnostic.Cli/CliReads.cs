@@ -6,4 +6,7 @@ public sealed record CliReads(
     bool FreezeFrame = false,
     bool Monitors = false,
     bool UdsDtcs = false,
-    ushort? Identifier = null);
+    ushort? Identifier = null,
+    bool Parameters = false,
+    bool UdsCount = false,
+    bool UdsPing = false);
