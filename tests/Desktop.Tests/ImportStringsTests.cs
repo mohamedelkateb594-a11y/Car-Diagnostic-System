@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Desktop.Tests;
 
-/// <summary>Arabic and English coverage of the import screen, and the right-to-left direction it relies on.</summary>
+/// <summary>Arabic and English coverage of the import screen.</summary>
 public class ImportStringsTests
 {
     private static string DesktopDirectory()
