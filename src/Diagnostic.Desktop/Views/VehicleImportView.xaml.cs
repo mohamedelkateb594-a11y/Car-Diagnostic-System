@@ -36,7 +36,7 @@ public partial class VehicleImportView : UserControl
 
     private void OnTemplate(object sender, RoutedEventArgs e)
     {
-        var kind = (string)((Button)sender).Tag;
+        var kind = (sender as Button)?.Tag as string ?? "json";
         var dialog = new SaveFileDialog { FileName = $"vehicle-template.{kind}", Filter = $"*.{kind}|*.{kind}" };
         if (dialog.ShowDialog() != true)
         {
