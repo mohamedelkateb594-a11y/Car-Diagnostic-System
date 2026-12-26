@@ -28,6 +28,9 @@
         <DataTemplate DataType="{x:Type pvm:VehicleSelectionViewModel}">
             <views:VehicleSelectionView />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type pvm:VehicleImportViewModel}">
+            <views:VehicleImportView />
+        </DataTemplate>
         <DataTemplate DataType="{x:Type pvm:ScanViewModel}">
             <views:ScanView />
         </DataTemplate>

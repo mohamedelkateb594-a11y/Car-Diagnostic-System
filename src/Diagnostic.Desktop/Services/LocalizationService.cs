@@ -52,6 +52,7 @@ public sealed class LocalizationService : ObservableObject
         foreach (var extra in new[]
                  {
                      "Strings.Vci", "Strings.Reports", "Strings.VinSearch", "Strings.LiveParams", "Strings.LiveStats",
+                     "Strings.Import",
                  })
         {
             foreach (DictionaryEntry entry in Load($"{extra}.{code}.xaml"))

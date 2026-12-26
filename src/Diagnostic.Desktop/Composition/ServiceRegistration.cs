@@ -13,6 +13,7 @@ using Diagnostic.Presentation.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using VehicleData;
+using VehicleData.Import;
 
 namespace Diagnostic.Desktop.Composition;
 
@@ -93,6 +94,22 @@ public static class ServiceRegistration
         services.AddSingleton(sp => sp.GetRequiredService<VehicleSelectionStartupResult>().Trust);
         services.AddSingleton(sp => sp.GetRequiredService<VehicleSelectionStartupResult>().VinTable);
 
+        // Vehicle data import. Without provisioned root keys, signed packages are refused (fail closed).
+        services.AddSingleton(sp => new VehicleImportService(
+            sp.GetRequiredService<VehicleDataService>(),
+            () =>
+            {
+                try
+                {
+                    var keys = TrustedRootKeys.LoadFile(rootKeysPath ?? VehicleSelectionStartup.DefaultRootKeysPath());
+                    return keys.HasKeys ? keys.CreateVerifier() : null;
+                }
+                catch (VehicleDefinitionFormatException)
+                {
+                    return null;
+                }
+            }));
+
         services.AddSingleton<AppSession>();
         services.AddSingleton<ThemeService>();
         services.AddSingleton(LocalizationService.Instance);
@@ -110,6 +127,19 @@ public static class ServiceRegistration
         services.AddSingleton<VehicleViewModel>();
         services.AddSingleton<VehicleSelectionViewModel>();
         services.AddSingleton<ReferenceVehicleViewModel>();
+        services.AddSingleton(sp =>
+        {
+            var viewModel = new VehicleImportViewModel(
+                sp.GetRequiredService<VehicleImportService>(),
+                sp.GetService<ILogger<VehicleImportViewModel>>());
+            viewModel.DataChanged += () =>
+            {
+                // Definition ids are only stable for one data version, so the chosen reference vehicle is dropped.
+                sp.GetRequiredService<AppSession>().SetReferenceVehicle(null);
+                sp.GetRequiredService<VehicleSelectionViewModel>().RefreshCommand.Execute(null);
+            };
+            return viewModel;
+        });
         services.AddSingleton<ScanViewModel>();
         services.AddSingleton<DtcViewModel>();
         services.AddSingleton<LiveDataViewModel>();
@@ -151,6 +181,7 @@ public static class ServiceRegistration
                 ["connection"] = () => sp.GetRequiredService<ConnectionViewModel>(),
                 ["vehicle"] = () => sp.GetRequiredService<VehicleViewModel>(),
                 ["vehicleselect"] = () => sp.GetRequiredService<VehicleSelectionViewModel>(),
+                ["vehicleimport"] = () => sp.GetRequiredService<VehicleImportViewModel>(),
                 ["scan"] = () => sp.GetRequiredService<ScanViewModel>(),
                 ["dtc"] = () => sp.GetRequiredService<DtcViewModel>(),
                 ["livedata"] = () => sp.GetRequiredService<LiveDataViewModel>(),
