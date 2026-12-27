@@ -13,13 +13,24 @@ public sealed class VehicleImportViewModel : OperationScreenViewModel
 {
     public const int PreviewLimit = 500;
 
+    private static readonly string[] KnownCodes =
+    {
+        "IMPORT_NOT_FOUND", "IMPORT_TOO_LARGE", "IMPORT_UNSUPPORTED_FORMAT", "IMPORT_MALFORMED", "IMPORT_IO_ERROR",
+        "IMPORT_MISSING_PART", "IMPORT_ZIP_ENTRY", "IMPORT_SCHEMA_UNSUPPORTED", "IMPORT_XLSX_FORMULA",
+        "IMPORT_UNKNOWN_SHEET", "IMPORT_COLUMNS", "IMPORT_VALUE", "IMPORT_NO_SOURCES", "IMPORT_ORPHAN_ROW",
+        "IMPORT_DUPLICATE_ROW", "IMPORT_NO_ACTIVE_DATA", "IMPORT_PREVIEW_STALE", "IMPORT_LOAD_FAILED_ROLLED_BACK",
+        "IMPORT_UNDO_STALE", "TRUST_NO_KEYS", "UPDATE_NOT_NEWER", "DEFS_INVALID", "PAYLOAD_HASH_MISMATCH",
+    };
+
     private readonly VehicleImportService _service;
     private ImportDocument? _document;
     private ImportPlan? _plan;
+    private Task _pending = Task.CompletedTask;
     private string? _filePath;
     private int _policyIndex;
     private bool _confirmed;
     private string? _formatKey;
+    private string? _errorHintKey;
 
     public VehicleImportViewModel(VehicleImportService service, ILogger<VehicleImportViewModel>? logger = null)
         : base(logger)
@@ -37,10 +48,21 @@ public sealed class VehicleImportViewModel : OperationScreenViewModel
             },
             () => !IsBusy && _document is not null));
         UndoCommand = Track(new AsyncRelayCommand(UndoAsync, () => !IsBusy && _service.CanUndo));
+        PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(IsBusy))
+            {
+                OnPropertyChanged(nameof(IsIdle));
+            }
+        };
     }
 
     /// <summary>Raised after the installed data changed, so other screens can reload.</summary>
     public event Action? DataChanged;
+
+    /// <summary>Keys of the readable error explanations; their strings are in Strings.Import.*.xaml.</summary>
+    public static IReadOnlyList<string> ErrorHintKeys { get; } =
+        KnownCodes.Append("Other").Select(code => $"ImpErr_{code}").ToArray();
 
     public ObservableCollection<ImportRowView> Rows { get; } = new();
 
@@ -49,6 +71,9 @@ public sealed class VehicleImportViewModel : OperationScreenViewModel
     public AsyncRelayCommand CancelCommand { get; }
 
     public AsyncRelayCommand UndoCommand { get; }
+
+    /// <summary>False while a file is read or written; the view locks the policy and the confirmation then.</summary>
+    public bool IsIdle => !IsBusy;
 
     public string? FilePath
     {
@@ -62,15 +87,28 @@ public sealed class VehicleImportViewModel : OperationScreenViewModel
         private set => SetProperty(ref _formatKey, value);
     }
 
-    /// <summary>Index of <see cref="ImportPolicy"/>; changing it recomputes the preview.</summary>
+    /// <summary>Readable explanation of the last failure; the code and service message stay in StatusDetail.</summary>
+    public string? ErrorHintKey
+    {
+        get => _errorHintKey;
+        private set => SetProperty(ref _errorHintKey, value);
+    }
+
+    /// <summary>Index of <see cref="ImportPolicy"/>; changing it recomputes the preview. Ignored while busy.</summary>
     public int PolicyIndex
     {
         get => _policyIndex;
         set
         {
-            if (SetProperty(ref _policyIndex, value) && _document is not null && !IsBusy)
+            if (IsBusy)
             {
-                _ = RunBusyAsync(PreviewAsync);
+                OnPropertyChanged();
+                return;
+            }
+
+            if (SetProperty(ref _policyIndex, value) && _document is not null)
+            {
+                _pending = RunBusyAsync(PreviewAsync);
             }
         }
     }
@@ -103,6 +141,27 @@ public sealed class VehicleImportViewModel : OperationScreenViewModel
     /// <summary>True when the list shows only the first <see cref="PreviewLimit"/> rows.</summary>
     public bool IsTruncated => _plan is not null && _plan.Rows.Count > PreviewLimit;
 
+    /// <summary>Completes when the preview started by the last policy change has finished (used by tests).</summary>
+    public Task SettledAsync() => _pending;
+
+    /// <summary>Drag and drop: exactly one file is accepted; anything else is reported and changes nothing.</summary>
+    public Task LoadDroppedAsync(IReadOnlyList<string>? files)
+    {
+        if (IsBusy)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (files is not { Count: 1 })
+        {
+            ErrorHintKey = null;
+            SetStatus("ImpStatus_OneFile");
+            return Task.CompletedTask;
+        }
+
+        return LoadFileAsync(files[0]);
+    }
+
     public Task LoadFileAsync(string path)
     {
         if (IsBusy)
@@ -122,7 +181,7 @@ public sealed class VehicleImportViewModel : OperationScreenViewModel
             }
             catch (ImportException ex)
             {
-                SetStatus("ImpStatus_Failed", $"{ex.Code}: {ex.Message}");
+                Fail("ImpStatus_Failed", ex.Code, ex.Message);
                 return;
             }
 
@@ -141,7 +200,7 @@ public sealed class VehicleImportViewModel : OperationScreenViewModel
         }
         catch (ImportException ex)
         {
-            SetStatus("ImpStatus_Failed", $"{ex.Code}: {ex.Message}");
+            Fail("ImpStatus_Failed", ex.Code, ex.Message);
             return;
         }
 
@@ -164,7 +223,10 @@ public sealed class VehicleImportViewModel : OperationScreenViewModel
         var result = await Task.Run(() => _service.Apply(plan));
         if (!result.Success)
         {
-            SetStatus("ImpStatus_Failed", $"{result.Code}: {result.Message}");
+            // The preview no longer describes what would happen: the file has to be analyzed again.
+            _document = null;
+            ClearPlan();
+            Fail("ImpStatus_Failed", result.Code, result.Message);
             return;
         }
 
@@ -176,10 +238,11 @@ public sealed class VehicleImportViewModel : OperationScreenViewModel
 
     private Task UndoAsync() => RunBusyAsync(async () =>
     {
+        ErrorHintKey = null;
         var result = await Task.Run(_service.Undo);
         if (!result.Success)
         {
-            SetStatus("ImpStatus_Failed", $"{result.Code}: {result.Message}");
+            Fail("ImpStatus_UndoFailed", result.Code, result.Message);
             return;
         }
 
@@ -187,6 +250,12 @@ public sealed class VehicleImportViewModel : OperationScreenViewModel
         SetStatus("ImpStatus_Undone");
         DataChanged?.Invoke();
     });
+
+    private void Fail(string statusKey, string code, string message)
+    {
+        SetStatus(statusKey, $"{code}: {message}");
+        ErrorHintKey = KnownCodes.Contains(code) ? $"ImpErr_{code}" : "ImpErr_Other";
+    }
 
     private void Reset()
     {
@@ -199,6 +268,7 @@ public sealed class VehicleImportViewModel : OperationScreenViewModel
     private void ClearPlan()
     {
         _plan = null;
+        ErrorHintKey = null;
         Rows.Clear();
         IsConfirmed = false;
         RaisePreview();

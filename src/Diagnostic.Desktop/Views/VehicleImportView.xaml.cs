@@ -25,12 +25,18 @@ public partial class VehicleImportView : UserControl
         }
     }
 
+    private void OnDragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
     private async void OnDrop(object sender, DragEventArgs e)
     {
-        if (e.Data.GetData(DataFormats.FileDrop) is string[] { Length: 1 } files
-            && DataContext is VehicleImportViewModel viewModel)
+        e.Handled = true;
+        if (DataContext is VehicleImportViewModel viewModel)
         {
-            await viewModel.LoadFileAsync(files[0]);
+            await viewModel.LoadDroppedAsync(e.Data.GetData(DataFormats.FileDrop) as string[]);
         }
     }
 
