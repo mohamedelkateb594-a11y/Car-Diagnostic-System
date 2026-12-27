@@ -426,7 +426,9 @@ public sealed class EcuInfoViewModel : EcuScopedViewModel
 
             VariantText = Describe(best);
             VariantSourceName = variantSource?.Name ?? best.SourceId;
-            VariantVerificationKey = $"DefVerification_{best.Verification}";
+            VariantVerificationKey = DiagnosticCompatibility.IsIdentityOnly(best.SourceId)
+                ? "DefVerification_IdentityOnly"
+                : $"DefVerification_{best.Verification}";
             _definitionRows = rows;
             _fromReference = reference is not null;
             SetState(DefinitionState.Matched, null);
