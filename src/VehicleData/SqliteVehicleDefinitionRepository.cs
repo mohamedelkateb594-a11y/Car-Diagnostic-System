@@ -98,10 +98,13 @@ public sealed class SqliteVehicleDefinitionRepository
         // The generic OBD-II ECU is only returned for a vehicle that exists; an unknown id yields nothing.
         await using (var exists = conn.CreateCommand())
         {
-            exists.CommandText = "SELECT 1 FROM vehicle_variants WHERE id = $variant";
+            exists.CommandText =
+                "SELECT s.key FROM vehicle_variants v JOIN data_sources s ON s.id = v.source_id WHERE v.id = $variant";
             exists.Parameters.AddWithValue("$variant", variantId);
             var found = await exists.ExecuteScalarAsync(ct).ConfigureAwait(false);
-            if (found is null or DBNull) return Array.Empty<EcuInfo>();
+            // Unknown vehicle, or a user-imported one (identification data only): no ECU at all.
+            if (found is not string source || DiagnosticCompatibility.IsIdentityOnly(source))
+                return Array.Empty<EcuInfo>();
         }
 
         await using var cmd = conn.CreateCommand();

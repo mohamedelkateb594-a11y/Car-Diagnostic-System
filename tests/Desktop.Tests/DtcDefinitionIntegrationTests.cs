@@ -196,7 +196,7 @@ public class DtcDefinitionIntegrationTests
     // ---- the registrations ----
 
     [Fact]
-    public async Task TheRegisteredDiagnosticService_IsTheDescriptionService_OverTheVehicleDataSource()
+    public async Task TheRegisteredDiagnosticService_IsGated_AndUsesTheVehicleDataSource()
     {
         var dir = NewTempDirectory();
         try
@@ -205,7 +205,7 @@ public class DtcDefinitionIntegrationTests
 
             Assert.Single(provider.GetServices<IDtcDefinitionSource>());
             Assert.IsType<VehicleDataDtcDefinitionSource>(provider.GetRequiredService<IDtcDefinitionSource>());
-            Assert.IsType<DtcDescribingDiagnosticService>(provider.GetRequiredService<Contracts.IDiagnosticService>());
+            Assert.IsType<CompatibilityGatedDiagnosticService>(provider.GetRequiredService<Contracts.IDiagnosticService>());
         }
         finally
         {

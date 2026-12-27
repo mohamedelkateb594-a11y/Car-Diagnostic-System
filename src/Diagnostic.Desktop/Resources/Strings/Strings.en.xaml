@@ -163,6 +163,7 @@
     <sys:String x:Key="DefVerification_CrossChecked">Cross-checked</sys:String>
     <sys:String x:Key="DefVerification_Official">Official</sys:String>
     <sys:String x:Key="DefVerification_Verified">Verified</sys:String>
+    <sys:String x:Key="DefVerification_IdentityOnly">Imported: identification only, not supported for diagnostics</sys:String>
     <sys:String x:Key="DefVerification_Unknown">Unknown</sys:String>
     <sys:String x:Key="DefEcuName">Definition name</sys:String>
     <sys:String x:Key="DefSystem">System</sys:String>

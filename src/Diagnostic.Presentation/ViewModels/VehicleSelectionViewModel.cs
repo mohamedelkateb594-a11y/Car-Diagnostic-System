@@ -570,7 +570,7 @@ public sealed class VehicleSelectionViewModel : OperationScreenViewModel
             Matches.Add(new VehicleMatchRow(
                 Describe(variant),
                 await SourceNameAsync(variant.SourceId),
-                $"DefVerification_{variant.Verification}",
+                VerificationKeyFor(variant),
                 variant.Confidence.ToString("0.##", CultureInfo.InvariantCulture)));
         }
 
@@ -603,6 +603,12 @@ public sealed class VehicleSelectionViewModel : OperationScreenViewModel
             ' ',
             new[] { variant.Make, variant.Model, DescribeYears(variant), variant.Engine ?? string.Empty }
                 .Where(part => part.Length > 0));
+
+    // An imported vehicle is shown as identification data, never with a verification level that suggests support.
+    private static string VerificationKeyFor(VehicleVariantInfo variant) =>
+        DiagnosticCompatibility.IsIdentityOnly(variant.SourceId)
+            ? "DefVerification_IdentityOnly"
+            : $"DefVerification_{variant.Verification}";
 
     private static string DescribeYears(VehicleVariantInfo variant)
         => variant.YearFrom is null
@@ -686,7 +692,7 @@ public sealed class VehicleSelectionViewModel : OperationScreenViewModel
                 $"{variant.Make} {variant.Model}",
                 years.Length == 0 ? NoValue : years,
                 string.IsNullOrWhiteSpace(variant.Engine) ? NoValue : variant.Engine,
-                $"DefVerification_{variant.Verification}",
+                VerificationKeyFor(variant),
                 variant));
         }
 

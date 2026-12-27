@@ -163,6 +163,7 @@
     <sys:String x:Key="DefVerification_CrossChecked">مُدقّق بمصادر متعددة</sys:String>
     <sys:String x:Key="DefVerification_Official">رسمي</sys:String>
     <sys:String x:Key="DefVerification_Verified">مُتحقق منه</sys:String>
+    <sys:String x:Key="DefVerification_IdentityOnly">مستوردة: بيانات تعريف فقط، غير مدعومة تشخيصيًا</sys:String>
     <sys:String x:Key="DefVerification_Unknown">غير معروف</sys:String>
     <sys:String x:Key="DefEcuName">اسم التعريف</sys:String>
     <sys:String x:Key="DefSystem">النظام</sys:String>
