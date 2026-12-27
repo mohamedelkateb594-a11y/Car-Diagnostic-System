@@ -7,4 +7,6 @@ Console.CancelKeyPress += (_, e) =>
     stop.Cancel();
 };
 
-return await CliRunner.RunAsync(args, Console.Out, stop.Token);
+return ClearDtcCommand.Handles(args)
+    ? await ClearDtcCommand.RunAsync(args, Console.Out, stop.Token)
+    : await CliRunner.RunAsync(args, Console.Out, stop.Token);

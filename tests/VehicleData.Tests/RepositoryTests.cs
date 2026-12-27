@@ -70,6 +70,22 @@ INSERT INTO supported_services(id,protocol_family,service_id,name,risk_level,ecu
     }
 
     [Fact]
+    public async Task A_user_imported_variant_gets_no_ecu_from_sqlite_either()
+    {
+        using (var conn = new SqliteConnection($"Data Source={_path}"))
+        {
+            conn.Open();
+            Exec(conn, "INSERT INTO data_sources(id,key,name,url,license,license_url,retrieved_at,verification,notes) "
+                + "VALUES (3,'user-import:abcd1234:u','mine',NULL,'own',NULL,'2026-12-01','sample_unverified',NULL);"
+                + "INSERT INTO vehicle_variants(id,model_id,year_from,year_to,engine_code,engine_status,market,source_id) "
+                + "VALUES (3,1,2021,2022,'U1','known','EU',3);");
+        }
+
+        Assert.Empty(await _repo.GetEcusAsync("v:3", Ct));
+        Assert.NotEmpty(await _repo.GetEcusAsync("v:1", Ct));
+    }
+
+    [Fact]
     public async Task Search_by_make_model_year_engine_is_case_insensitive_and_exact()
     {
         var r = await _repo.SearchAsync("testmake", "ALPHA", 2019, "t15", Ct);

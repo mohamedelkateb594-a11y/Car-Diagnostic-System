@@ -1,0 +1,22 @@
+<UserControl x:Class="Diagnostic.Desktop.Views.LiveSeriesStats"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:services="clr-namespace:Diagnostic.Desktop.Services">
+    <WrapPanel>
+        <StackPanel Orientation="Horizontal" Margin="0,0,16,0">
+            <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,0,4,0"
+                       Text="{Binding [LiveMin], Source={x:Static services:LocalizationService.Instance}}" />
+            <TextBlock Foreground="{DynamicResource Brush.Text.Primary}" Text="{Binding MinimumText}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="0,0,16,0">
+            <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,0,4,0"
+                       Text="{Binding [LiveMax], Source={x:Static services:LocalizationService.Instance}}" />
+            <TextBlock Foreground="{DynamicResource Brush.Text.Primary}" Text="{Binding MaximumText}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,0,4,0"
+                       Text="{Binding [LiveAverage], Source={x:Static services:LocalizationService.Instance}}" />
+            <TextBlock Foreground="{DynamicResource Brush.Text.Primary}" Text="{Binding AverageText}" />
+        </StackPanel>
+    </WrapPanel>
+</UserControl>

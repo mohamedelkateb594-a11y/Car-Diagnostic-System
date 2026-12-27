@@ -140,6 +140,29 @@ var vin = await new EcuVinReader(connection).ReadAsync(ecuId, cancellationToken)
 - The permanent-code read stays out of the console scanner and the UI until the `4A` layout is verified.
 - Both classes are additions outside the shared contracts.
 
+## Clear DTC audit
+
+```csharp
+var log = new FileServiceAuditLog(path);            // JSON lines; without it the entries stay in memory only
+var clearer = new DtcClearer(connection, log);
+var content = log.Read();
+var report = ServiceAuditReport.Format(content.Entries, content.DamagedLines);
+```
+
+- Recorded: refusal without confirmation, the request before it is sent, and the result. No VIN, codes or user data.
+- If the request cannot be recorded, nothing is sent (`ErrorCode = AuditUnavailable`). If only the result cannot be recorded, the ECU's answer is kept and `Message` says so.
+- `Timeout`, `Cancelled`, `TransportError`, `InvalidResponse` or a missing result are reported as unknown: the vehicle may have changed.
+- Console: `dotnet run --project tools/Diagnostic.Cli -- clear-dtc --device <id> --audit audit.jsonl --confirm` and `-- audit-report audit.jsonl`. Without `--confirm` no adapter is opened and the refusal is recorded. `--simulate` rejects the clear.
+- The desktop app uses the in-memory default; it does not save the log or show the report yet.
+
+## Service function preconditions
+
+| Function | Applies to | Enforced before sending | Not verified |
+| --- | --- | --- | --- |
+| Clear DTC (OBD-II 04) | An ECU that answers service 04; `Unsupported` otherwise | Explicit confirmation; the request is recorded; the ECU does not report a speed above 0 (`SafetyPreconditionFailed`, `VehicleMoving`) | Engine off / ignition state; which stored values are reset; behavior on a real vehicle |
+
+A speed that cannot be read (not supported, rejected, no answer) does not block the clear; a lost connection does. No other function that changes the vehicle is implemented.
+
 ## Not supported
 
 Tested real VCI hardware (the SocketCAN, J2534 and SLCAN paths have never run against a device or vehicle), automatic bit-rate detection (the console scanner takes `--bitrate`; the desktop app uses 500 kbit/s), non-CAN protocols' multi-message responses, UDS sessions and security access, UDS Clear Diagnostic Information (0x14), active tests, coding, programming. Addressing a CAN ECU outside the standard OBD-II identifier ranges is not implemented either.

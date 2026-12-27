@@ -1,5 +1,6 @@
 using System.IO;
 using Contracts;
+using Diagnostic.Core;
 using Diagnostic.Desktop.Composition;
 using Diagnostic.Desktop.Services;
 using Diagnostic.Presentation;
@@ -66,7 +67,7 @@ public class DtcClearIntegrationTests
         {
             await using var provider = BuildProvider(dir);
 
-            Assert.IsType<DtcClearServiceAdapter>(provider.GetRequiredService<IDtcClearService>());
+            Assert.IsType<CompatibilityGatedDtcClearService>(provider.GetRequiredService<IDtcClearService>());
             Assert.IsType<WpfConfirmationService>(provider.GetRequiredService<IConfirmationService>());
 
             // The singleton screen the app uses was given both services: its clear button is live once codes are listed.
@@ -75,6 +76,38 @@ public class DtcClearIntegrationTests
             Assert.False(screen.ClearCommand.CanExecute(null));
             await screen.ReadCommand.ExecuteAsync();
             Assert.True(screen.ClearCommand.CanExecute(null));
+        }
+        finally
+        {
+            DeleteQuietly(dir);
+        }
+    }
+
+    [Fact]
+    public async Task WithAnImportedReferenceVehicle_TheRegisteredServicesRefuse()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "dtc-clear-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            await using var provider = BuildProvider(dir);
+            await ConnectAndScanAsync(provider);
+            var session = provider.GetRequiredService<AppSession>();
+            // Invented TEST DATA: only the source prefix marks a record as imported.
+            session.SetReferenceVehicle(new VehicleVariantInfo(
+                "v:1", "TestMake", "Imported", 2015, 2016, null, null, 1.0, MatchBasis.MakeModelYear,
+                "user-import:test:u", VerificationLevel.SampleUnverified));
+
+            var diagnostics = provider.GetRequiredService<IDiagnosticService>();
+            var read = await diagnostics.ReadDtcsAsync(
+                session.Info!.SessionId, session.SelectedEcuId!, CancellationToken.None);
+            var clear = await provider.GetRequiredService<IDtcClearService>().ClearAsync(true, CancellationToken.None);
+            var list = await provider.GetRequiredService<ILiveParameterSource>().GetSupportedAsync(
+                session.Info.SessionId, session.SelectedEcuId!, CancellationToken.None);
+
+            Assert.Equal(CompatibilityGatedDiagnosticService.ErrorCode, read.ErrorCode);
+            Assert.Equal(CompatibilityGatedDiagnosticService.ErrorCode, clear.ErrorCode);
+            Assert.Equal(CompatibilityGatedDiagnosticService.ErrorCode, list.ErrorCode);
         }
         finally
         {
