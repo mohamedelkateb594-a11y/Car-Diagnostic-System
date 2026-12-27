@@ -53,3 +53,10 @@ A vehicle is identified by make, model, generation (a blank one matches any), fi
 - Manufacturers or models imported without any variant are not added.
 - After an import the selected reference vehicle is cleared.
 - Not tested with real Excel files or by hand on Windows.
+
+## Imported vehicles and diagnostics
+
+An imported vehicle is identification data only. No ECU, protocol, PID, DID or service is attached to it, and while it
+is the selected reference vehicle the application refuses scans, ECU discovery, trouble code, live data, freeze frame
+and ECU information reads, and Clear DTC (error code `NoCompatibilityProfile`). Connecting and reading the car's own
+identity stay available. Deselecting the vehicle restores the generic functions.
