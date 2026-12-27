@@ -18,7 +18,16 @@ public static class CliRunner
 {
     private const string Usage =
         "Usage: --devices | --simulate | --port <name> | --device <id> [--bitrate 500|250]\n"
-        + "Optional reads per ECU: --info --freeze --monitors --uds-dtcs --did <4 hex digits> ; --watch repeats live data";
+        + "Optional reads per ECU: --pids --info --freeze --monitors --uds-dtcs --uds-count --uds-ping --did <4 hex digits>\n"
+        + "--watch repeats live data";
+
+    private static readonly string[] Flags =
+    [
+        "--devices", "--ports", "--simulate", "--watch", "--info", "--freeze", "--monitors", "--uds-dtcs",
+        "--uds-count", "--uds-ping", "--pids",
+    ];
+
+    private static readonly string[] ValueOptions = ["--port", "--device", "--bitrate", "--did"];
 
     // UDS DTC status bits: pending (0x04) or confirmed (0x08).
     private const byte UdsStatusMask = 0x0C;
@@ -26,22 +35,41 @@ public static class CliRunner
     private static readonly TimeSpan DetectWindow = TimeSpan.FromSeconds(1);
 
     /// <summary>Returns 0 on success, 1 for wrong arguments and 2 when the vehicle could not be read.</summary>
-    public static async Task<int> RunAsync(string[] args, TextWriter output, CancellationToken ct)
+    public static Task<int> RunAsync(string[] args, TextWriter output, CancellationToken ct) =>
+        RunAsync(args, output, null, ct);
+
+    /// <summary>The same with the operating system access of the providers replaced (for tests).</summary>
+    public static async Task<int> RunAsync(
+        string[] args, TextWriter output, CanHardwareSeams? hardware, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(args);
         ArgumentNullException.ThrowIfNull(output);
 
-        var listDevices = args.Contains("--devices") || args.Contains("--ports");
-        var simulate = args.Contains("--simulate");
-        var port = ValueOf(args, "--port");
-        var device = ValueOf(args, "--device");
-        var rate = ValueOf(args, "--bitrate") ?? "500";
+        // Nothing is ignored silently: a misspelled --bitrate must not open the bus at the default rate.
+        if (!TryParse(args, out var options))
+        {
+            output.WriteLine(Usage);
+            return 1;
+        }
+
+        var listDevices = options.ContainsKey("--devices") || options.ContainsKey("--ports");
+        var simulate = options.ContainsKey("--simulate");
+        var port = options.GetValueOrDefault("--port");
+        var device = options.GetValueOrDefault("--device");
+        var rate = options.GetValueOrDefault("--bitrate") ?? "500";
         var selectors = (simulate ? 1 : 0) + (port is not null ? 1 : 0) + (device is not null ? 1 : 0);
         if (rate is not ("500" or "250")
             || (listDevices ? selectors != 0 : selectors != 1)
-            || !TryReadOptions(args, out var reads))
+            || !TryReadOptions(options, out var reads))
         {
             output.WriteLine(Usage);
+            return 1;
+        }
+
+        if (options.ContainsKey("--bitrate")
+            && device?.StartsWith("socketcan:", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            output.WriteLine("SocketCAN takes the bit rate from the system (ip link), so --bitrate cannot be used.");
             return 1;
         }
 
@@ -53,7 +81,7 @@ public static class CliRunner
         string adapterId;
         if (listDevices)
         {
-            providers = [.. DefaultCanProviders.Create(j2534, bitrate), mock];
+            providers = [.. DefaultCanProviders.Create(j2534, bitrate, hardware), mock];
             adapterId = string.Empty;
         }
         else if (simulate)
@@ -71,12 +99,12 @@ public static class CliRunner
             }
 
             string portName = port;
-            providers = [new SlcanProvider(() => [portName], bitrate)];
+            providers = [new SlcanProvider(() => [portName], bitrate, hardware?.OpenSlcan)];
             adapterId = $"slcan:{portName}";
         }
         else
         {
-            providers = [.. DefaultCanProviders.Create(j2534, bitrate), mock];
+            providers = [.. DefaultCanProviders.Create(j2534, bitrate, hardware), mock];
             adapterId = device ?? string.Empty;
         }
 
@@ -88,7 +116,7 @@ public static class CliRunner
             }
 
             await using var manager = new VciConnectionManager(new AutoCanVciAdapter(providers, DetectWindow));
-            return await ScanAsync(manager, adapterId, args.Contains("--watch"), reads, output, ct);
+            return await ScanAsync(manager, adapterId, options.ContainsKey("--watch"), reads, output, ct);
         }
         catch (OperationCanceledException)
         {
@@ -267,12 +295,41 @@ public static class CliRunner
         return true;
     }
 
-    private static bool TryReadOptions(string[] args, out CliReads reads)
+    private static bool TryParse(string[] args, out Dictionary<string, string?> options)
+    {
+        options = new Dictionary<string, string?>(StringComparer.Ordinal);
+        for (var index = 0; index < args.Length; index++)
+        {
+            var name = args[index];
+            string? value = null;
+            if (ValueOptions.Contains(name))
+            {
+                if (index + 1 >= args.Length || args[index + 1].StartsWith("--", StringComparison.Ordinal))
+                {
+                    return false;
+                }
+
+                value = args[++index];
+            }
+            else if (!Flags.Contains(name))
+            {
+                return false;
+            }
+
+            if (!options.TryAdd(name, value))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool TryReadOptions(Dictionary<string, string?> options, out CliReads reads)
     {
         ushort? identifier = null;
-        if (args.Contains("--did"))
+        if (options.TryGetValue("--did", out var text))
         {
-            var text = ValueOf(args, "--did");
             if (text is not { Length: 4 }
                 || !ushort.TryParse(text, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var parsed))
             {
@@ -284,11 +341,14 @@ public static class CliRunner
         }
 
         reads = new CliReads(
-            args.Contains("--info"),
-            args.Contains("--freeze"),
-            args.Contains("--monitors"),
-            args.Contains("--uds-dtcs"),
-            identifier);
+            options.ContainsKey("--info"),
+            options.ContainsKey("--freeze"),
+            options.ContainsKey("--monitors"),
+            options.ContainsKey("--uds-dtcs"),
+            identifier,
+            options.ContainsKey("--pids"),
+            options.ContainsKey("--uds-count"),
+            options.ContainsKey("--uds-ping"));
         return true;
     }
 
@@ -302,6 +362,23 @@ public static class CliRunner
         TextWriter output,
         CancellationToken ct)
     {
+        if (reads.Parameters)
+        {
+            var parameters = await service.GetSupportedParametersAsync(session, ecu, ct);
+            if (parameters.Data is null)
+            {
+                output.WriteLine($"  Supported parameters not read: {parameters.Status}. {parameters.Message}");
+            }
+            else
+            {
+                output.WriteLine($"  Supported parameters: {parameters.Data.Count}");
+                foreach (var parameter in parameters.Data)
+                {
+                    output.WriteLine($"    {parameter.ParameterId} {parameter.Name} ({parameter.Unit})");
+                }
+            }
+        }
+
         if (reads.Info)
         {
             var info = await service.ReadEcuInfoAsync(session, ecu, ct);
@@ -357,7 +434,7 @@ public static class CliRunner
             }
         }
 
-        if (!reads.UdsDtcs && reads.Identifier is null)
+        if (!reads.UdsDtcs && !reads.UdsCount && !reads.UdsPing && reads.Identifier is null)
         {
             return;
         }
@@ -381,6 +458,22 @@ public static class CliRunner
             }
         }
 
+        if (reads.UdsCount)
+        {
+            var count = await uds.CountDtcsByStatusMaskAsync(ecu, UdsStatusMask, ct);
+            output.WriteLine(count.Data is null
+                ? $"  UDS trouble code count not read: {count.Status}. {count.Message}"
+                : $"  UDS trouble code count: {count.Data.Count}");
+        }
+
+        if (reads.UdsPing)
+        {
+            var ping = await uds.TesterPresentAsync(ecu, ct);
+            output.WriteLine(ping.Status == OperationStatus.Success
+                ? "  UDS TesterPresent: answered"
+                : $"  UDS TesterPresent: no positive answer: {ping.Status}. {ping.Message}");
+        }
+
         if (reads.Identifier is { } identifier)
         {
             var data = await uds.ReadDataByIdentifierAsync(ecu, identifier, ct);
@@ -388,11 +481,5 @@ public static class CliRunner
                 ? $"  DID {identifier:X4} not read: {data.Status}. {data.Message}"
                 : $"  DID {identifier:X4} (hex): {Convert.ToHexString(data.Data)}");
         }
-    }
-
-    private static string? ValueOf(string[] args, string name)
-    {
-        var index = Array.IndexOf(args, name);
-        return index >= 0 && index + 1 < args.Length ? args[index + 1] : null;
     }
 }

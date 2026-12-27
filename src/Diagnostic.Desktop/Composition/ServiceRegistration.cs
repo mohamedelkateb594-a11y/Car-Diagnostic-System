@@ -1,3 +1,4 @@
+using System.IO;
 using Adapters.Abstractions;
 using Adapters.Mock;
 using Contracts;
@@ -57,12 +58,17 @@ public static class ServiceRegistration
 
         // Clear DTC stays outside IDiagnosticService. Use the active backend's own connection manager so reads and
         // service 04 are serialized on the same VCI session; the simulated ECU correctly answers Unsupported.
-        services.AddSingleton(sp => new DtcClearer(sp.GetRequiredService<IDiagnosticBackend>() switch
-        {
-            SimulatedBackend simulated => simulated.Connection,
-            RealVciBackend real => real.Connection,
-            _ => throw new InvalidOperationException("The registered backend has no shared connection for Clear DTC."),
-        }));
+        // The audit file sits next to the vehicle data, so it survives a restart of the application.
+        services.AddSingleton(sp => new DtcClearer(
+            sp.GetRequiredService<IDiagnosticBackend>() switch
+            {
+                SimulatedBackend simulated => simulated.Connection,
+                RealVciBackend real => real.Connection,
+                _ => throw new InvalidOperationException("The registered backend has no shared connection for Clear DTC."),
+            },
+            new FileServiceAuditLog(Path.Combine(
+                Path.GetDirectoryName(sp.GetRequiredService<VehicleDataService>().DefinitionFilePath)!,
+                "service-audit.log"))));
         // Every path that reaches the vehicle is refused while the chosen vehicle has no compatibility profile.
         services.AddSingleton<IDiagnosticCompatibility, ReferenceVehicleCompatibility>();
         services.AddSingleton<IDtcClearService>(sp => new CompatibilityGatedDtcClearService(

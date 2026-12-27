@@ -1,4 +1,6 @@
 using Adapters.Mock;
+using Adapters.Vci;
+using Adapters.Vci.Simulated;
 using Contracts;
 using Diagnostic.Protocols;
 
@@ -25,6 +27,24 @@ public class UdsDtcCountTests
         Assert.Equal(OperationStatus.Success, result.Status);
         Assert.True(result.IsSimulated);
         Assert.Equal(new UdsDtcCount(0xFF, 0x01, expected), result.Data);
+    }
+
+    [Fact]
+    public async Task The_mock_vci_vehicle_answers_19_01_with_six_bytes_that_agree_with_its_19_02_list()
+    {
+        await using var manager = new VciConnectionManager(
+            new AutoCanVciAdapter([new MockCanProvider()], TimeSpan.FromMilliseconds(200)));
+        await manager.ConnectAsync("mock:vehicle", None);
+        var reader = new UdsEcuReader(manager);
+
+        var count = await reader.CountDtcsByStatusMaskAsync("can:7E8", 0x0C, None);
+        var list = await reader.ReadDtcsByStatusMaskAsync("can:7E8", 0x0C, None);
+
+        // The parser accepts exactly 6 bytes, so Success also pins the length of the simulated answer.
+        Assert.Equal(OperationStatus.Success, count.Status);
+        Assert.Equal(new UdsDtcCount(0xFF, 0x01, 1), count.Data);
+        Assert.NotNull(list.Data);
+        Assert.Equal(count.Data!.Count, list.Data.Count);
     }
 
     [Fact]

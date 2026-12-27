@@ -84,6 +84,26 @@ public class DtcClearIntegrationTests
     }
 
     [Fact]
+    public async Task TheRegisteredClearer_KeepsItsAuditOnDisk()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "dtc-clear-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            await using var provider = BuildProvider(dir);
+
+            await provider.GetRequiredService<DtcClearer>().ClearAsync(false, CancellationToken.None);
+
+            var file = Assert.Single(Directory.GetFiles(dir, "service-audit.log", SearchOption.AllDirectories));
+            Assert.Contains("ClearDtc", File.ReadAllText(file));
+        }
+        finally
+        {
+            DeleteQuietly(dir);
+        }
+    }
+
+    [Fact]
     public async Task WithAnImportedReferenceVehicle_TheRegisteredServicesRefuse()
     {
         var dir = Path.Combine(Path.GetTempPath(), "dtc-clear-" + Guid.NewGuid().ToString("N"));
