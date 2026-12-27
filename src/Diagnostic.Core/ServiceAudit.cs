@@ -8,7 +8,7 @@ namespace Diagnostic.Core;
 
 public enum ServiceAuditStage
 {
-    /// <summary>Stopped by a guard; nothing was sent.</summary>
+    /// <summary>Stopped by a guard or a failed precondition check; the change was not sent.</summary>
     Refused,
 
     /// <summary>Written before the request is handed to the adapter.</summary>
@@ -193,7 +193,7 @@ public static class ServiceAuditReport
 
     private static string Outcome(ServiceAuditEntry entry) => entry.Stage switch
     {
-        ServiceAuditStage.Refused => $"refused, nothing sent ({entry.ErrorCode})",
+        ServiceAuditStage.Refused => $"refused, clear not sent ({entry.ErrorCode})",
         ServiceAuditStage.Requested => "no outcome recorded; the vehicle may have changed",
         _ => entry.Status switch
         {

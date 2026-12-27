@@ -29,7 +29,7 @@ public sealed class ClearDtcCommandTests : IDisposable
 
         Assert.Equal(1, code);
         Assert.Equal(0, reportCode);
-        Assert.Contains("refused, nothing sent", report, StringComparison.Ordinal);
+        Assert.Contains("refused, clear not sent", report, StringComparison.Ordinal);
     }
 
     [Fact]

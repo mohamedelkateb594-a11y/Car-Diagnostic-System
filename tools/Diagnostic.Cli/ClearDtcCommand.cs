@@ -89,7 +89,8 @@ public static class ClearDtcCommand
         }
         else
         {
-            output.WriteLine(confirmed ? $"Not confirmed by the ECU: {result.Status}. {result.Message}" : result.Message);
+            var sent = confirmed && result.Status != OperationStatus.SafetyPreconditionFailed;
+            output.WriteLine(sent ? $"Not confirmed by the ECU: {result.Status}. {result.Message}" : result.Message);
         }
 
         if (result.Status == OperationStatus.Success && result.Message is not null)

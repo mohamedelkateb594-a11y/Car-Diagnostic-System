@@ -80,7 +80,7 @@ public sealed class ServiceAuditTests : IDisposable
         Assert.Equal(OperationStatus.Success, result.Status);
         Assert.True(result.Data);
         Assert.Contains("could not be written", result.Message, StringComparison.Ordinal);
-        Assert.Single(_seen);
+        Assert.Equal(new[] { "010D", "04" }, _seen.Select(Convert.ToHexString));
     }
 
     [Fact]
