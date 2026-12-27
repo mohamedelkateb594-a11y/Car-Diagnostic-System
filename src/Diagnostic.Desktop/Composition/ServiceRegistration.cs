@@ -63,23 +63,31 @@ public static class ServiceRegistration
             RealVciBackend real => real.Connection,
             _ => throw new InvalidOperationException("The registered backend has no shared connection for Clear DTC."),
         }));
-        services.AddSingleton<IDtcClearService, DtcClearServiceAdapter>();
+        // Every path that reaches the vehicle is refused while the chosen vehicle has no compatibility profile.
+        services.AddSingleton<IDiagnosticCompatibility, ReferenceVehicleCompatibility>();
+        services.AddSingleton<IDtcClearService>(sp => new CompatibilityGatedDtcClearService(
+            new DtcClearServiceAdapter(sp.GetRequiredService<DtcClearer>()),
+            sp.GetRequiredService<IDiagnosticCompatibility>()));
         services.AddSingleton<IConfirmationService, WpfConfirmationService>();
 
         // The supported-parameters call is also outside IDiagnosticService; ask the backend's own service.
-        services.AddSingleton<ILiveParameterSource>(sp => sp.GetRequiredService<IDiagnosticBackend>().Diagnostics switch
-        {
-            MockDiagnosticService mock => new LiveParameterSourceAdapter(mock.GetSupportedParametersAsync),
-            DiagnosticService core => new LiveParameterSourceAdapter(core.GetSupportedParametersAsync),
-            _ => throw new InvalidOperationException("The registered backend cannot list supported parameters."),
-        });
+        services.AddSingleton<ILiveParameterSource>(sp => new CompatibilityGatedLiveParameterSource(
+            sp.GetRequiredService<IDiagnosticBackend>().Diagnostics switch
+            {
+                MockDiagnosticService mock => new LiveParameterSourceAdapter(mock.GetSupportedParametersAsync),
+                DiagnosticService core => new LiveParameterSourceAdapter(core.GetSupportedParametersAsync),
+                _ => throw new InvalidOperationException("The registered backend cannot list supported parameters."),
+            },
+            sp.GetRequiredService<IDiagnosticCompatibility>()));
 
         // The engine's trouble code descriptions come from the vehicle definition data (confirmed generic codes only).
         // The description service wraps whatever backend is registered; the backend keeps ownership of its service.
         services.AddSingleton<IDtcDefinitionSource, VehicleDataDtcDefinitionSource>();
-        services.AddSingleton<IDiagnosticService>(sp => new DtcDescribingDiagnosticService(
-            sp.GetRequiredService<IDiagnosticBackend>().Diagnostics,
-            sp.GetRequiredService<IDtcDefinitionSource>()));
+        services.AddSingleton<IDiagnosticService>(sp => new CompatibilityGatedDiagnosticService(
+            new DtcDescribingDiagnosticService(
+                sp.GetRequiredService<IDiagnosticBackend>().Diagnostics,
+                sp.GetRequiredService<IDtcDefinitionSource>()),
+            sp.GetRequiredService<IDiagnosticCompatibility>()));
 
         // One shared VehicleDataService, loaded when first resolved (App resolves it at start-up).
         services.AddSingleton(_ => VehicleDataStartup.Load(vehicleDataFilePath, vehicleDataSeedPath));
