@@ -93,8 +93,15 @@ public static class Obd2Parser
             return failure;
         }
 
-        // Temporary decision: an odd body length means "count byte + pairs" (CAN style); an even
-        // length means pairs only, with 0000 as padding. Confirm with real hardware.
+        // Services 03 and 07: the CAN layout only (every adapter here is CAN). A truncated answer such as
+        // 43 01 01 must not be read as a code.
+        if (serviceId is Obd2Service.StoredDtcs or Obd2Service.PendingDtcs)
+        {
+            return ParseCountedDtcs(response);
+        }
+
+        // Temporary decision for other services: an odd body length means "count byte + pairs" (CAN style);
+        // an even length means pairs only, with 0000 as padding. Confirm with real hardware.
         var bodyLength = response.Length - 1;
         var hasCount = bodyLength % 2 == 1;
         if (bodyLength == 0 || (hasCount && response[1] * 2 != bodyLength - 1))
@@ -113,6 +120,29 @@ public static class Obd2Parser
         }
 
         return ParseResult<IReadOnlyList<string>>.Ok(codes);
+    }
+
+    // A count byte, then exactly that many 2-byte codes. 0000 is padding, so a counted 0000 is invalid.
+    private static ParseResult<IReadOnlyList<string>> ParseCountedDtcs(byte[] response)
+    {
+        if (response.Length >= 2 && response.Length == 2 + (2 * response[1]))
+        {
+            var codes = new List<string>(response[1]);
+            var index = 2;
+            while (index < response.Length && (response[index] != 0 || response[index + 1] != 0))
+            {
+                codes.Add(DecodeDtc(response[index], response[index + 1]));
+                index += 2;
+            }
+
+            if (index == response.Length)
+            {
+                return ParseResult<IReadOnlyList<string>>.Ok(codes);
+            }
+        }
+
+        return ServiceResponse.Invalid<IReadOnlyList<string>>(
+            $"Invalid DTC response: {ServiceResponse.Hex(response)}");
     }
 
     public static string DecodeDtc(byte high, byte low) =>
