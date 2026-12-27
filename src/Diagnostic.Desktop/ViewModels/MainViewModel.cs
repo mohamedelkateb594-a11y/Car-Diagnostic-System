@@ -78,6 +78,11 @@ public sealed class MainViewModel : ViewModelBase
 
         Register("vehicle", "NavVehicle", "C-103");
         Register("vehicleselect", "NavVehicleSelect", null);
+        if (_screens.ContainsKey("vehicleimport"))
+        {
+            Register("vehicleimport", "NavVehicleImport", null);
+        }
+
         Register("scan", "NavScan", "C-104");
         Register("dtc", "NavDtc", "C-104");
         Register("livedata", "NavLiveData", "C-105");

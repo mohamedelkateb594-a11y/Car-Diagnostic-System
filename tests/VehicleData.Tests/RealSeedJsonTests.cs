@@ -31,8 +31,8 @@ public sealed class RealSeedJsonTests
         Assert.False(set.ContainsSampleData, "The bundled seed must not contain sample_unverified sources.");
         Assert.Equal(64, set.ContentSha256.Length);
         Assert.Equal(6, set.RowCounts["manufacturers"]);
-        Assert.Equal(6, set.RowCounts["vehicle_models"]);
-        Assert.Equal(9, set.RowCounts["vehicle_variants"]);
+        Assert.Equal(7, set.RowCounts["vehicle_models"]);
+        Assert.Equal(12, set.RowCounts["vehicle_variants"]);
         Assert.Equal(3, set.RowCounts["ecu_definitions"]);
         Assert.Equal(26, set.RowCounts["dtc_definitions"]);
         Assert.Equal(15, set.RowCounts["pid_definitions"]);
@@ -45,7 +45,7 @@ public sealed class RealSeedJsonTests
     {
         var repo = JsonVehicleDefinitionRepository.Load(SeedPath());
         var all = await repo.SearchAsync(null, null, null, null, Ct);
-        Assert.Equal(9, all.Count);
+        Assert.Equal(12, all.Count);
         foreach (var v in all)
         {
             Assert.NotEqual(VerificationLevel.SampleUnverified, v.Verification);

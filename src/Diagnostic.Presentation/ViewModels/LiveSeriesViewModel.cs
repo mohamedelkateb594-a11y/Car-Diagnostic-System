@@ -15,6 +15,9 @@ public sealed class LiveSeriesViewModel : ObservableObject
 
     private readonly List<LiveSample> _samples = new();
     private string _latestText = string.Empty;
+    private string _minimumText = string.Empty;
+    private string _maximumText = string.Empty;
+    private string _averageText = string.Empty;
     private bool _isSimulated;
 
     public LiveSeriesViewModel(string parameterId, string name, string unit)
@@ -41,6 +44,25 @@ public sealed class LiveSeriesViewModel : ObservableObject
         private set => SetProperty(ref _latestText, value);
     }
 
+    /// <summary>Lowest of the kept readings (the last <see cref="MaxPoints"/>), like the two below.</summary>
+    public string MinimumText
+    {
+        get => _minimumText;
+        private set => SetProperty(ref _minimumText, value);
+    }
+
+    public string MaximumText
+    {
+        get => _maximumText;
+        private set => SetProperty(ref _maximumText, value);
+    }
+
+    public string AverageText
+    {
+        get => _averageText;
+        private set => SetProperty(ref _averageText, value);
+    }
+
     public bool IsSimulated
     {
         get => _isSimulated;
@@ -61,7 +83,12 @@ public sealed class LiveSeriesViewModel : ObservableObject
             _samples.RemoveAt(0);
         }
 
-        LatestText = $"{point.Value.ToString("0.##", CultureInfo.CurrentCulture)} {Unit}";
+        LatestText = Format(point.Value);
+        MinimumText = Format(_samples.Min(sample => sample.Value));
+        MaximumText = Format(_samples.Max(sample => sample.Value));
+        AverageText = Format(_samples.Average(sample => sample.Value));
         IsSimulated = point.IsSimulated;
     }
+
+    private string Format(double value) => $"{value.ToString("0.##", CultureInfo.CurrentCulture)} {Unit}";
 }
