@@ -88,13 +88,18 @@ public sealed class JsonVehicleDefinitionRepository : IVehicleDefinitionReader
         // The generic OBD-II ECU is only returned for a vehicle that exists; an unknown id yields nothing.
         if (!TryParseId(vehicleDefinitionId, 'v', out var variantId))
             return Task.FromResult<IReadOnlyList<EcuInfo>>(Array.Empty<EcuInfo>());
-        var exists = _set.Variants.Any(x => x.Id == variantId);
-        if (!exists)
+        var variant = _set.Variants.FirstOrDefault(x => x.Id == variantId);
+        if (variant is null)
+            return Task.FromResult<IReadOnlyList<EcuInfo>>(Array.Empty<EcuInfo>());
+
+        // A user-imported vehicle is identification data only: no ECU at all, generic or specific.
+        if (DiagnosticCompatibility.IsIdentityOnly(variant.SourceKey))
             return Task.FromResult<IReadOnlyList<EcuInfo>>(Array.Empty<EcuInfo>());
 
         // Generic ECUs (no variant) apply to any existing OBD-II vehicle; variant-specific ones only to this variant.
         var results = _set.Ecus
-            .Where(x => x.VariantId is null || x.VariantId == variantId)
+            .Where(x => (x.VariantId is null || x.VariantId == variantId)
+                && !DiagnosticCompatibility.IsIdentityOnly(x.SourceKey))
             .OrderBy(x => x.Id)
             .Select(x => new EcuInfo(
                 EcuDefinitionId: "e:" + x.Id.ToString(CultureInfo.InvariantCulture),
@@ -117,7 +122,9 @@ public sealed class JsonVehicleDefinitionRepository : IVehicleDefinitionReader
         if (!TryParseId(ecuDefinitionId, 'e', out var ecuId))
             return Task.FromResult<IReadOnlyList<ParameterInfo>>(Array.Empty<ParameterInfo>());
         var ecu = _set.Ecus.FirstOrDefault(x => x.Id == ecuId);
-        if (ecu is null)
+        // Imported records never define an ECU or a parameter, even if a file was edited by hand.
+        if (ecu is null || DiagnosticCompatibility.IsIdentityOnly(ecu.SourceKey)
+            || _set.Variants.Any(v => v.Id == ecu.VariantId && DiagnosticCompatibility.IsIdentityOnly(v.SourceKey)))
             return Task.FromResult<IReadOnlyList<ParameterInfo>>(Array.Empty<ParameterInfo>());
 
         var results = new List<ParameterInfo>();
@@ -127,7 +134,7 @@ public sealed class JsonVehicleDefinitionRepository : IVehicleDefinitionReader
         // PID; the live PID-support bitmaps decide that.
         if (ecu.VariantId is null)
         {
-            var orderedPids = _set.Pids.OrderBy(x => x.Service).ThenBy(x => x.Pid).ToList();
+            var orderedPids = _set.Pids.Where(x => !DiagnosticCompatibility.IsIdentityOnly(x.SourceKey)).OrderBy(x => x.Service).ThenBy(x => x.Pid).ToList();
             foreach (var pid in orderedPids)
             {
                 var id = pid.Service == 1
@@ -142,7 +149,7 @@ public sealed class JsonVehicleDefinitionRepository : IVehicleDefinitionReader
             }
         }
 
-        var orderedDids = ecu.Dids.OrderBy(x => x.Did).ToList();
+        var orderedDids = ecu.Dids.Where(x => !DiagnosticCompatibility.IsIdentityOnly(x.SourceKey)).OrderBy(x => x.Did).ToList();
         foreach (var did in orderedDids)
         {
             results.Add(new ParameterInfo(

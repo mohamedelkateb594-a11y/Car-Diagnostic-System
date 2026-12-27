@@ -7,7 +7,7 @@ Statuses: `Todo`, `In Progress`, `Blocked`, `Review`, `Done`. Update status only
 - [ ] FND-002 Review and approve architecture and dependency direction. Owner: A+B+C.
 - [ ] FND-003 Approve shared API contracts. Owner: A+B+C.
 - [ ] FND-004 Create solution/projects and CI build skeleton. Owner: A coordinates.
-- [ ] FND-005 Add license/provenance schema for vehicle data. Owner: B.
+- [x] FND-005 Add license/provenance schema for vehicle data. Owner: B.
 
 ## Phase 1 — Mock-first OBD-II vertical slice
 ### Developer A
@@ -20,11 +20,15 @@ Statuses: `Todo`, `In Progress`, `Blocked`, `Review`, `Done`. Update status only
 A-101 to A-105: code in `src/`, tests in `tests/Diagnostic.Core.Tests` and `tests/Diagnostic.Protocols.Tests`, run by CI. Simulated data only; not verified on real hardware.
 
 ### Developer B
-- [ ] B-101 Design initial SQLite vehicle-definition schema.
-- [ ] B-102 Add source/license/provenance metadata model.
-- [ ] B-103 Add small clearly labeled sample dataset.
-- [ ] B-104 Build import validation and duplicate detection.
-- [ ] B-105 Add schema and import tests.
+- [x] B-101 Design initial SQLite vehicle-definition schema.
+- [x] B-102 Add source/license/provenance metadata model.
+- [x] B-103 Add small clearly labeled sample dataset.
+- [x] B-104 Build import validation and duplicate detection.
+- [x] B-105 Add schema and import tests.
+
+B-101 to B-105: SQLite tooling in `tools/data-import` (tests run by VehicleData CI), samples in `data/vehicle-definitions`, runtime validation in `src/VehicleData` with tests in `tests/VehicleData.Tests`. The application reads the JSON definition file, not the SQLite database.
+
+- [ ] B-106 (Issue #81) In-app vehicle data import: JSON, XLSX, CSV ZIP, CARPKG, preview, conflict policy, Arabic/English UI. Status: `Review`. Code in `src/VehicleData/Import`, `VehicleImportViewModel`, `VehicleImportView`; tests in `VehicleImportTests` and `ImportStringsTests`; see `docs/vehicle-data/IMPORT.md`.
 
 ### Developer C
 - [ ] C-101 Create WPF MVVM shell and navigation.
